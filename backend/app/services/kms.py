@@ -34,14 +34,21 @@ class KmsEncryptionService:
 
     def __init__(self, kms_client: Any | None = None, key_id: str | None = None) -> None:
         settings = get_settings()
-        if kms_client is not None:
-            self._client = kms_client
-        else:
+        self._injected_client = kms_client
+        self._lazy_client: Any | None = None
+        self._key_id = key_id or settings.KMS_KEY_ALIAS
+
+    @property
+    def _client(self) -> Any:
+        if self._injected_client is not None:
+            return self._injected_client
+        if self._lazy_client is None:
+            settings = get_settings()
             kwargs: dict[str, Any] = {"region_name": settings.AWS_REGION}
             if settings.AWS_ENDPOINT_URL:
                 kwargs["endpoint_url"] = settings.AWS_ENDPOINT_URL
-            self._client = _build_boto_session().client("kms", **kwargs)
-        self._key_id = key_id or settings.KMS_KEY_ALIAS
+            self._lazy_client = _build_boto_session().client("kms", **kwargs)
+        return self._lazy_client
 
     def encrypt(self, plaintext: str, context: dict[str, str] | None = None) -> str:
         params: dict[str, Any] = {
