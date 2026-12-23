@@ -1,0 +1,93 @@
+environment: dev
+
+imagePullPolicy: IfNotPresent
+
+serviceAccounts:
+  api:
+    name: costguard-api
+    roleArn: ""
+  worker:
+    name: costguard-worker
+    roleArn: ""
+
+api:
+  replicaCount: 2
+  image:
+    repository: 000000000000.dkr.ecr.us-east-1.amazonaws.com/costguard-api
+    tag: latest
+  canary:
+    enabled: false
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  hpa:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 6
+    targetCPUUtilizationPercentage: 75
+
+scanWorker:
+  replicaCount: 1
+  image:
+    repository: 000000000000.dkr.ecr.us-east-1.amazonaws.com/costguard-worker
+    tag: latest
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+remediationWorker:
+  replicaCount: 1
+  image:
+    repository: 000000000000.dkr.ecr.us-east-1.amazonaws.com/costguard-worker
+    tag: latest
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+frontend:
+  replicaCount: 2
+  image:
+    repository: 000000000000.dkr.ecr.us-east-1.amazonaws.com/costguard-frontend
+    tag: latest
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+
+config:
+  awsRegion: us-east-1
+  scanAsyncEnabled: "true"
+  remediationAsyncEnabled: "true"
+  eventbridgeSchedulerEnabled: "true"
+  sqsScanQueueUrl: ""
+  sqsScanQueueArn: ""
+  sqsRemediationQueueUrl: ""
+  kmsKeyAlias: alias/costguard-dev-data-key
+  cfnTemplateS3Url: ""
+  platformPrincipalArn: ""
+  frontendBaseUrl: "https://costguard.example.com"
+  sesSenderEmail: "alerts@costguard.example.com"
+
+secrets:
+  existingSecretName: costguard-app-secrets
+
+ingress:
+  enabled: true
+  className: alb
+  host: costguard.example.com
+  certificateArn: ""

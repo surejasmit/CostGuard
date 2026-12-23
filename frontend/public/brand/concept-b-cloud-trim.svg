@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" fill="none" role="img" aria-label="Concept B: Diagonal Cloud Trim">
+  <rect width="32" height="32" rx="8" fill="#0A0A0A" stroke="#2E2E30"/>
+  <path d="M9.5 21.5H19.5L23.5 15.5C23.5 12.5 21.2 10.2 18.3 10.2C16.9 8.4 14.4 7.7 12.2 8.7C10.3 9.5 9.2 11.4 9.5 13.4C7.7 14 6.5 15.7 6.5 17.6C6.5 19.8 7.8 21.5 9.5 21.5Z" stroke="#F5F5F5" stroke-width="1.9" stroke-linejoin="round"/>
+  <path d="M13 24L25 8" stroke="#51F0A8" stroke-width="2.2" stroke-linecap="round"/>
+</svg>

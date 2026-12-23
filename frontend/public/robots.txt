@@ -1,0 +1,15 @@
+User-agent: *
+Allow: /
+Disallow: /dashboard
+Disallow: /owners
+Disallow: /findings
+Disallow: /policies
+Disallow: /accounts
+Disallow: /scans
+Disallow: /notifications
+Disallow: /audit-logs
+Disallow: /settings
+Disallow: /billing
+Disallow: /onboarding
+
+Sitemap: http://localhost:5173/sitemap.xml

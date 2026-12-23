@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" fill="none" role="img" aria-label="Concept C: Mint CG Monogram">
+  <rect width="32" height="32" rx="8" fill="#093723"/>
+  <path d="M14.5 10.5C11.2 10.5 8.8 12.9 8.8 16C8.8 19.1 11.2 21.5 14.5 21.5" stroke="#F5F5F5" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M23.2 12.2C21.8 11 19.9 10.5 18 10.8C15.1 11.3 13.2 13.5 13.2 16.2C13.2 19.2 15.5 21.5 18.6 21.5C21.3 21.5 23.2 19.8 23.2 17.2H18.8" stroke="#51F0A8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

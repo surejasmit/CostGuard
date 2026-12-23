@@ -1,0 +1,58 @@
+groups:
+  - name: costguard-slos
+    rules:
+      # SLO 1: API Availability >= 99.5% (error budget = 0.5% 5xx over 30d)
+      - record: costguard:api_error_rate:5m
+        expr: |
+          sum(rate(http_requests_total{app="costguard-api",status=~"5.."}[5m]))
+          /
+          clamp_min(sum(rate(http_requests_total{app="costguard-api"}[5m])), 0.001)
+
+      - alert: CostGuardApiErrorBudgetFastBurn
+        expr: costguard:api_error_rate:5m > 0.02
+        for: 5m
+        labels:
+          severity: critical
+          slo: api-availability-99.5
+        annotations:
+          summary: "CostGuard API 5xx error rate > 2% (fast burn against 99.5% SLO)"
+
+      # SLO 2: API Latency p95 <= 500ms
+      - record: costguard:api_latency_p95:5m
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum(rate(http_request_duration_seconds_bucket{app="costguard-api"}[5m])) by (le)
+          )
+
+      - alert: CostGuardApiHighLatency
+        expr: costguard:api_latency_p95:5m > 0.5
+        for: 10m
+        labels:
+          severity: warning
+          slo: api-latency-p95-500ms
+        annotations:
+          summary: "CostGuard API p95 latency exceeds 500ms"
+
+      # SLO 3: Scan Completion <= 300s (5 minutes)
+      - alert: CostGuardScanSlow
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum(rate(costguard_scan_duration_seconds_bucket[15m])) by (le)
+          ) > 300
+        for: 10m
+        labels:
+          severity: warning
+          slo: scan-completion-5m
+        annotations:
+          summary: "95th percentile scan duration exceeds 5 minutes"
+
+      # SLO 4: Remediation failure spike
+      - alert: CostGuardRemediationFailures
+        expr: increase(costguard_remediations_total{status="failed"}[15m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "One or more AWS remediation executions failed"

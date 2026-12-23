@@ -1,0 +1,104 @@
+{{- if .Values.api.canary.enabled }}
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+{{- else }}
+apiVersion: apps/v1
+kind: Deployment
+{{- end }}
+metadata:
+  name: costguard-api
+  labels:
+    app: costguard-api
+    {{- include "costguard.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.api.replicaCount }}
+  selector:
+    matchLabels:
+      app: costguard-api
+  {{- if .Values.api.canary.enabled }}
+  strategy:
+    canary:
+      canaryService: costguard-api-canary
+      stableService: costguard-api
+      analysis:
+        templates:
+          - templateName: costguard-api-slo-check
+        startingStep: 1
+      steps:
+        - setWeight: 20
+        - pause: { duration: 2m }
+        - setWeight: 50
+        - pause: { duration: 5m }
+  {{- end }}
+  template:
+    metadata:
+      labels:
+        app: costguard-api
+    spec:
+      serviceAccountName: {{ .Values.serviceAccounts.api.name }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      containers:
+        - name: api
+          image: "{{ .Values.api.image.repository }}:{{ .Values.api.image.tag }}"
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
+          ports:
+            - containerPort: 8000
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - name: ENVIRONMENT
+              value: {{ .Values.environment | quote }}
+            - name: AWS_REGION
+              value: {{ .Values.config.awsRegion | quote }}
+            - name: SCAN_ASYNC_ENABLED
+              value: {{ .Values.config.scanAsyncEnabled | quote }}
+            - name: REMEDIATION_ASYNC_ENABLED
+              value: {{ .Values.config.remediationAsyncEnabled | quote }}
+            - name: EVENTBRIDGE_SCHEDULER_ENABLED
+              value: {{ .Values.config.eventbridgeSchedulerEnabled | quote }}
+            - name: SQS_SCAN_QUEUE_URL
+              value: {{ .Values.config.sqsScanQueueUrl | quote }}
+            - name: SQS_SCAN_QUEUE_ARN
+              value: {{ .Values.config.sqsScanQueueArn | quote }}
+            - name: SQS_REMEDIATION_QUEUE_URL
+              value: {{ .Values.config.sqsRemediationQueueUrl | quote }}
+            - name: KMS_KEY_ALIAS
+              value: {{ .Values.config.kmsKeyAlias | quote }}
+            - name: CFN_TEMPLATE_S3_URL
+              value: {{ .Values.config.cfnTemplateS3Url | quote }}
+            - name: COSTGUARD_PLATFORM_PRINCIPAL_ARN
+              value: {{ .Values.config.platformPrincipalArn | quote }}
+            - name: FRONTEND_BASE_URL
+              value: {{ .Values.config.frontendBaseUrl | quote }}
+            - name: SES_SENDER_EMAIL
+              value: {{ .Values.config.sesSenderEmail | quote }}
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.existingSecretName }}
+                  key: DATABASE_URL
+            - name: JWT_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.existingSecretName }}
+                  key: JWT_SECRET_KEY
+          livenessProbe:
+            httpGet:
+              path: /api/v1/health/live
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /api/v1/health/ready
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            {{- toYaml .Values.api.resources | nindent 12 }}

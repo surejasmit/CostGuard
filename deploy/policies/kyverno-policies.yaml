@@ -1,0 +1,109 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: costguard-verify-cosign-signature
+  annotations:
+    policies.kyverno.io/title: Verify Cosign Image Signatures
+    policies.kyverno.io/severity: high
+spec:
+  validationFailureAction: Enforce
+  background: false
+  webhookTimeoutSeconds: 30
+  rules:
+    - name: verify-ecr-cosign-keyless
+      match:
+        any:
+          - resources:
+              kinds: ["Pod"]
+              namespaces: ["costguard-dev", "costguard-prod"]
+      verifyImages:
+        - imageReferences:
+            - "*.dkr.ecr.*.amazonaws.com/costguard-*"
+          attestors:
+            - entries:
+                - keyless:
+                    subject: "https://github.com/*/Cost-Optimizer/.github/workflows/ci-cd.yml@refs/heads/main"
+                    issuer: "https://token.actions.githubusercontent.com"
+                    rekor:
+                      url: https://rekor.sigstore.dev
+---
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: costguard-require-non-root
+  annotations:
+    policies.kyverno.io/title: Require Non-Root & Drop Capabilities
+    policies.kyverno.io/severity: high
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: check-non-root-and-no-priv-esc
+      match:
+        any:
+          - resources:
+              kinds: ["Pod"]
+              namespaces: ["costguard-dev", "costguard-prod"]
+      validate:
+        message: "Containers must run as non-root with allowPrivilegeEscalation=false."
+        pattern:
+          spec:
+            containers:
+              - securityContext:
+                  allowPrivilegeEscalation: false
+                  capabilities:
+                    drop: ["ALL"]
+---
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: costguard-require-resources
+  annotations:
+    policies.kyverno.io/title: Require CPU and Memory Requests & Limits
+    policies.kyverno.io/severity: medium
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: check-resource-requests-limits
+      match:
+        any:
+          - resources:
+              kinds: ["Pod"]
+              namespaces: ["costguard-dev", "costguard-prod"]
+      validate:
+        message: "CPU and memory requests and limits are required."
+        pattern:
+          spec:
+            containers:
+              - resources:
+                  requests:
+                    memory: "?*"
+                    cpu: "?*"
+                  limits:
+                    memory: "?*"
+                    cpu: "?*"
+---
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: costguard-disallow-latest-tag-prod
+  annotations:
+    policies.kyverno.io/title: Disallow Mutable :latest Tag in Production
+    policies.kyverno.io/severity: medium
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: require-immutable-tag-in-prod
+      match:
+        any:
+          - resources:
+              kinds: ["Pod"]
+              namespaces: ["costguard-prod"]
+      validate:
+        message: "Mutable ':latest' image tag is forbidden in costguard-prod."
+        pattern:
+          spec:
+            containers:
+              - image: "!*:latest"

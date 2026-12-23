@@ -1,0 +1,105 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: costguard-scan-worker
+  labels:
+    app: costguard-scan-worker
+    {{- include "costguard.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.scanWorker.replicaCount }}
+  selector:
+    matchLabels:
+      app: costguard-scan-worker
+  template:
+    metadata:
+      labels:
+        app: costguard-scan-worker
+    spec:
+      serviceAccountName: {{ .Values.serviceAccounts.worker.name }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+        - name: scan-worker
+          image: "{{ .Values.scanWorker.image.repository }}:{{ .Values.scanWorker.image.tag }}"
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
+          command: ["python", "-m", "app.workers.scan_worker"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - name: ENVIRONMENT
+              value: {{ .Values.environment | quote }}
+            - name: AWS_REGION
+              value: {{ .Values.config.awsRegion | quote }}
+            - name: SQS_SCAN_QUEUE_URL
+              value: {{ .Values.config.sqsScanQueueUrl | quote }}
+            - name: KMS_KEY_ALIAS
+              value: {{ .Values.config.kmsKeyAlias | quote }}
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.existingSecretName }}
+                  key: DATABASE_URL
+            - name: JWT_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.existingSecretName }}
+                  key: JWT_SECRET_KEY
+          resources:
+            {{- toYaml .Values.scanWorker.resources | nindent 12 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: costguard-remediation-worker
+  labels:
+    app: costguard-remediation-worker
+    {{- include "costguard.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.remediationWorker.replicaCount }}
+  selector:
+    matchLabels:
+      app: costguard-remediation-worker
+  template:
+    metadata:
+      labels:
+        app: costguard-remediation-worker
+    spec:
+      serviceAccountName: {{ .Values.serviceAccounts.worker.name }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+        - name: remediation-worker
+          image: "{{ .Values.remediationWorker.image.repository }}:{{ .Values.remediationWorker.image.tag }}"
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
+          command: ["python", "-m", "app.workers.remediation_worker"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - name: ENVIRONMENT
+              value: {{ .Values.environment | quote }}
+            - name: AWS_REGION
+              value: {{ .Values.config.awsRegion | quote }}
+            - name: SQS_REMEDIATION_QUEUE_URL
+              value: {{ .Values.config.sqsRemediationQueueUrl | quote }}
+            - name: KMS_KEY_ALIAS
+              value: {{ .Values.config.kmsKeyAlias | quote }}
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.existingSecretName }}
+                  key: DATABASE_URL
+            - name: JWT_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.existingSecretName }}
+                  key: JWT_SECRET_KEY
+          resources:
+            {{- toYaml .Values.remediationWorker.resources | nindent 12 }}

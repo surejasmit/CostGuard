@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" fill="none" role="img" aria-label="CostGuard Mint Signal shield and trimmed cloud emblem">
+  <rect width="32" height="32" rx="8" fill="#E6ECE9"/>
+  <path
+    d="M16 3.5L26 7.1V15C26 21 21.8 25.9 16 28.2C10.2 25.9 6 21 6 15V7.1L16 3.5Z"
+    fill="#CCF6E3"
+    stroke="#146943"
+    stroke-width="2"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M10.6 19.2C8.7 19.2 7.4 17.8 7.4 16.1C7.4 14.5 8.5 13.3 9.9 13C10.5 10.8 12.5 9.4 14.8 9.4C17.3 9.4 19.3 11 19.8 13.2L15.4 19.2H10.6Z"
+    fill="#091510"
+  />
+  <path
+    d="M20.4 12.6L15.7 19.4"
+    stroke="#146943"
+    stroke-width="1.8"
+    stroke-linecap="round"
+  />
+  <path
+    d="M21.4 14.6V20.6M19.2 18.6L21.4 20.8L23.6 18.6"
+    stroke="#146943"
+    stroke-width="2.1"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+</svg>

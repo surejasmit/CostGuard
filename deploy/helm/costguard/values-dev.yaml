@@ -1,0 +1,13 @@
+environment: dev
+api:
+  replicaCount: 1
+  canary:
+    enabled: false
+  hpa:
+    enabled: false
+frontend:
+  replicaCount: 1
+config:
+  kmsKeyAlias: alias/costguard-dev-data-key
+ingress:
+  host: dev.costguard.example.com

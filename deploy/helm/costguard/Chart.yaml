@@ -1,0 +1,6 @@
+apiVersion: v2
+name: costguard
+description: Helm chart for CostGuard AWS Waste Detection and Auto-Remediation SaaS
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

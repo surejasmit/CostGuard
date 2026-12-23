@@ -1,0 +1,6 @@
+# Production defaults: HA Multi-AZ RDS, redundant NAT Gateways, larger EKS nodes.
+bucket         = "REPLACE_WITH_BOOTSTRAP_STATE_BUCKET"
+key            = "costguard/prod/terraform.tfstate"
+region         = "us-east-1"
+dynamodb_table = "costguard-tfstate-lock"
+encrypt        = true

@@ -1,0 +1,19 @@
+environment: prod
+api:
+  replicaCount: 3
+  canary:
+    enabled: true
+  hpa:
+    enabled: true
+    minReplicas: 3
+    maxReplicas: 10
+scanWorker:
+  replicaCount: 2
+remediationWorker:
+  replicaCount: 2
+frontend:
+  replicaCount: 2
+config:
+  kmsKeyAlias: alias/costguard-prod-data-key
+ingress:
+  host: app.costguard.example.com

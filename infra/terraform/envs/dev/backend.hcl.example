@@ -1,0 +1,5 @@
+bucket         = "REPLACE_WITH_BOOTSTRAP_STATE_BUCKET"
+key            = "costguard/dev/terraform.tfstate"
+region         = "us-east-1"
+dynamodb_table = "costguard-tfstate-lock"
+encrypt        = true

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <body style="margin:0;padding:24px;background-color:#000000;font-family:'Plus Jakarta Sans',system-ui,-apple-system,sans-serif;color:#f5f5f5;line-height:1.6">
+    <div style="max-width:560px;margin:0 auto;background-color:#0a0a0a;border:1px solid #2e2e30;border-radius:22px;padding:28px">
+      <div style="font-size:15px;font-weight:700;color:#f5f5f5;margin-bottom:16px">Cost<span style="color:#51f0a8">Guard</span> · Scheduled Scan Summary</div>
+      <h1 style="margin:0 0 8px;font-size:20px;color:#f5f5f5">{{account_name}} ({{aws_account_id}})</h1>
+      <p style="margin:0 0 16px;color:#a3a3a3;font-size:14px">
+        Scan completed across <strong style="color:#f5f5f5">{{regions_count}}</strong> regions: detected <strong style="color:#f5f5f5">{{findings_count}}</strong> open finding(s) totaling <strong style="color:#51f0a8">${{monthly_waste_usd}}/mo</strong> estimated waste.
+      </p>
+      <div style="border:1px solid #216a49;border-radius:16px;background-color:#093723;padding:14px;font-size:13px;color:#d7fcec;margin-bottom:20px">
+        <div style="font-weight:700;color:#51f0a8;margin-bottom:6px">Top Priority Recommendations</div>
+        <div>{{top_findings_summary}}</div>
+      </div>
+      <p style="margin:24px 0">
+        <a href="{{findings_url}}" style="display:inline-block;background-color:#51f0a8;color:#041b11;padding:12px 24px;border-radius:9999px;text-decoration:none;font-weight:700;font-size:14px">Review Findings & Approve</a>
+      </p>
+      <p style="margin:0;font-size:12px;color:#a3a3a3">
+        Pricing figures are monthly run-rate estimates based on the AWS Price List API. Destructive actions require approval or enabled guardrails.
+      </p>
+    </div>
+  </body>
+</html>

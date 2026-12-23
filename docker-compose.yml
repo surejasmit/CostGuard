@@ -1,0 +1,146 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: costguard-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-costguard}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-costguard_local_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-costguard}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-costguard} -d ${POSTGRES_DB:-costguard}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  localstack:
+    image: localstack/localstack:3.8
+    container_name: costguard-localstack
+    environment:
+      SERVICES: sts,iam,kms,s3,sqs,cloudformation
+      DEFAULT_REGION: ${AWS_REGION:-us-east-1}
+      AWS_DEFAULT_REGION: ${AWS_REGION:-us-east-1}
+    ports:
+      - "4566:4566"
+    volumes:
+      - localstack_data:/var/lib/localstack
+      - ./scripts/localstack-init.sh:/etc/localstack/init/ready.d/init-aws.sh:ro
+      - ./infra/cloudformation/costguard-onboarding.yaml:/opt/costguard/costguard-onboarding.yaml:ro
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4566/_localstack/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: costguard-api
+    env_file:
+      - .env.example
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-costguard}:${POSTGRES_PASSWORD:-costguard_local_dev}@postgres:5432/${POSTGRES_DB:-costguard}
+      AWS_ENDPOINT_URL: http://localstack:4566
+      SQS_SCAN_QUEUE_URL: http://localstack:4566/000000000000/costguard-scan-jobs
+      SQS_REMEDIATION_QUEUE_URL: http://localstack:4566/000000000000/costguard-remediation-jobs
+      SQS_ATTRIBUTION_QUEUE_URL: http://localstack:4566/000000000000/costguard-attribution-jobs
+      SCAN_ASYNC_ENABLED: "true"
+      REMEDIATION_ASYNC_ENABLED: "true"
+      ATTRIBUTION_ASYNC_ENABLED: "true"
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend/app:/app/app
+      - ./backend/alembic:/app/alembic
+      - ./backend/tests:/app/tests
+    depends_on:
+      postgres:
+        condition: service_healthy
+      localstack:
+        condition: service_healthy
+    command: >
+      sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
+
+  scan-worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: costguard-scan-worker
+    env_file:
+      - .env.example
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-costguard}:${POSTGRES_PASSWORD:-costguard_local_dev}@postgres:5432/${POSTGRES_DB:-costguard}
+      AWS_ENDPOINT_URL: http://localstack:4566
+      SQS_SCAN_QUEUE_URL: http://localstack:4566/000000000000/costguard-scan-jobs
+    volumes:
+      - ./backend/app:/app/app
+    depends_on:
+      api:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+      localstack:
+        condition: service_healthy
+    command: ["python", "-m", "app.workers.scan_worker"]
+
+  remediation-worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: costguard-remediation-worker
+    env_file:
+      - .env.example
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-costguard}:${POSTGRES_PASSWORD:-costguard_local_dev}@postgres:5432/${POSTGRES_DB:-costguard}
+      AWS_ENDPOINT_URL: http://localstack:4566
+      SQS_REMEDIATION_QUEUE_URL: http://localstack:4566/000000000000/costguard-remediation-jobs
+    volumes:
+      - ./backend/app:/app/app
+    depends_on:
+      api:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+      localstack:
+        condition: service_healthy
+    command: ["python", "-m", "app.workers.remediation_worker"]
+
+  attribution-worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: costguard-attribution-worker
+    env_file:
+      - .env.example
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-costguard}:${POSTGRES_PASSWORD:-costguard_local_dev}@postgres:5432/${POSTGRES_DB:-costguard}
+      AWS_ENDPOINT_URL: http://localstack:4566
+      SQS_ATTRIBUTION_QUEUE_URL: http://localstack:4566/000000000000/costguard-attribution-jobs
+    volumes:
+      - ./backend/app:/app/app
+    depends_on:
+      api:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+      localstack:
+        condition: service_healthy
+    command: ["python", "-m", "app.workers.attribution_worker"]
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: costguard-frontend
+    ports:
+      - "5173:8080"
+    depends_on:
+      - api
+
+volumes:
+  postgres_data:
+  localstack_data:

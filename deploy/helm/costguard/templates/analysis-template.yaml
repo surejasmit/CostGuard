@@ -1,0 +1,35 @@
+{{- if .Values.api.canary.enabled }}
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: costguard-api-slo-check
+  labels:
+    {{- include "costguard.labels" . | nindent 4 }}
+spec:
+  metrics:
+    - name: http-5xx-rate
+      interval: 30s
+      count: 4
+      successCondition: result[0] <= 0.02
+      failureLimit: 1
+      provider:
+        prometheus:
+          address: http://prometheus-operated.monitoring.svc:9090
+          query: |
+            sum(rate(http_requests_total{app="costguard-api",status=~"5.."}[2m]))
+            /
+            clamp_min(sum(rate(http_requests_total{app="costguard-api"}[2m])), 0.001)
+    - name: p95-latency-seconds
+      interval: 30s
+      count: 4
+      successCondition: result[0] <= 0.5
+      failureLimit: 1
+      provider:
+        prometheus:
+          address: http://prometheus-operated.monitoring.svc:9090
+          query: |
+            histogram_quantile(
+              0.95,
+              sum(rate(http_request_duration_seconds_bucket{app="costguard-api"}[2m])) by (le)
+            )
+{{- end }}

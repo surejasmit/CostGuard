@@ -1,0 +1,55 @@
+[project]
+name = "costguard-backend"
+version = "0.1.0"
+description = "CostGuard AWS waste detection and auto-remediation backend"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115.0,<1.0.0",
+    "uvicorn[standard]>=0.32.0,<1.0.0",
+    "pydantic>=2.9.0,<3.0.0",
+    "pydantic-settings>=2.6.0,<3.0.0",
+    "email-validator>=2.2.0,<3.0.0",
+    "sqlalchemy>=2.0.36,<2.1.0",
+    "alembic>=1.14.0,<2.0.0",
+    "psycopg[binary]>=3.2.3,<4.0.0",
+    "pg8000>=1.31.0,<2.0.0",
+    "boto3>=1.35.0,<2.0.0",
+    "argon2-cffi>=23.1.0,<25.0.0",
+    "PyJWT>=2.9.0,<3.0.0",
+    "slowapi>=0.1.9,<1.0.0",
+    "python-multipart>=0.0.12,<1.0.0",
+    "httpx>=0.27.0,<1.0.0",
+    "prometheus-client>=0.21.0,<1.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0,<9.0.0",
+    "pytest-cov>=6.0.0,<7.0.0",
+    "moto[cloudformation,cloudwatch,ec2,iam,kms,s3,sts]>=5.0.20,<6.0.0",
+    "ruff>=0.8.0,<1.0.0",
+    "pyyaml>=6.0.2,<7.0.0",
+]
+
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-v --tb=short"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+ignore = ["S101", "B008", "UP047"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S105", "S106", "S107"]

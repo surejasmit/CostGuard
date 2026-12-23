@@ -1,0 +1,192 @@
+name: CostGuard CI/CD & Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  id-token: write
+  contents: write
+  security-events: write
+
+env:
+  AWS_REGION: us-east-1
+  PYTHON_VERSION: "3.12"
+  NODE_VERSION: "22"
+
+jobs:
+  secret-scan:
+    name: Gitleaks Secret Scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  iac-and-cfn-lint:
+    name: Checkov IaC & CFN Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install cfn-lint
+        run: pip install cfn-lint
+      - name: Lint CloudFormation onboarding template
+        run: cfn-lint infra/cloudformation/costguard-onboarding.yaml
+      - name: Run Checkov on Terraform & CloudFormation
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: infra/
+          framework: terraform,cloudformation
+          soft_fail: false
+      - name: Helm Lint
+        uses: azure/setup-helm@v4
+      - run: helm lint deploy/helm/costguard
+
+  backend-test-and-audit:
+    name: Backend Lint, Tests & pip-audit
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: costguard
+          POSTGRES_PASSWORD: costguard_ci_password
+          POSTGRES_DB: costguard
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+      - name: Install backend & dev dependencies
+        working-directory: backend
+        run: |
+          pip install --upgrade pip
+          pip install -e ".[dev]" pip-audit
+      - name: Ruff lint & format check
+        working-directory: backend
+        run: |
+          ruff check app tests
+          ruff format --check app tests
+      - name: Run Alembic migrations against Postgres
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql+psycopg://costguard:costguard_ci_password@localhost:5432/costguard
+        run: alembic upgrade head
+      - name: Run pytest with 80% coverage gate
+        working-directory: backend
+        run: pytest --cov=app --cov-report=term-missing --cov-fail-under=80
+      - name: Run pip-audit
+        working-directory: backend
+        run: pip-audit --desc
+
+  frontend-test-and-audit:
+    name: Frontend Typecheck, Build & npm audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install & verify frontend
+        working-directory: frontend
+        run: |
+          npm ci || npm install
+          npm run lint
+          npm run lint:tokens
+          npm run build
+          node tests/button-and-optimistic.test.mjs
+          node scripts/check-bundle-budget.mjs
+          npx -y @lhci/cli@0.14.x autorun --config=./lighthouserc.json
+          npm audit --audit-level=high
+
+  build-scan-sign-push:
+    name: Build, Trivy Scan, Cosign Sign & GitOps Tag
+    needs: [secret-scan, iac-and-cfn-lint, backend-test-and-audit, frontend-test-and-audit]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_CI_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@v3
+
+      - name: Build, Trivy scan, push, and sign images
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+          IMAGE_TAG: sha-${{ github.sha }}
+        run: |
+          set -euo pipefail
+          for svc in api frontend; do
+            ctx=$([ "$svc" = "api" ] && echo "./backend" || echo "./frontend")
+            repo="costguard-${svc}"
+            image="${REGISTRY}/${repo}:${IMAGE_TAG}"
+
+            docker build -t "$image" "$ctx"
+            trivy image --exit-code 1 --severity CRITICAL,HIGH --ignore-unfixed "$image"
+            docker push "$image"
+            cosign sign --yes "${image}"
+          done
+
+          # Worker shares backend image
+          worker_img="${REGISTRY}/costguard-worker:${IMAGE_TAG}"
+          docker tag "${REGISTRY}/costguard-api:${IMAGE_TAG}" "$worker_img"
+          docker push "$worker_img"
+          cosign sign --yes "$worker_img"
+
+      - name: Update Helm dev values for ArgoCD
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+          IMAGE_TAG: sha-${{ github.sha }}
+        run: |
+          python3 - <<'EOF'
+          from pathlib import Path
+          import yaml
+
+          p = Path("deploy/helm/costguard/values-dev.yaml")
+          data = yaml.safe_load(p.read_text())
+          reg = "${{ steps.ecr.outputs.registry }}"
+          tag = "${{ env.IMAGE_TAG }}"
+          data.setdefault("api", {}).setdefault("image", {})["repository"] = f"{reg}/costguard-api"
+          data["api"]["image"]["tag"] = tag
+          data.setdefault("scanWorker", {}).setdefault("image", {})["repository"] = f"{reg}/costguard-worker"
+          data["scanWorker"]["image"]["tag"] = tag
+          data.setdefault("remediationWorker", {}).setdefault("image", {})["repository"] = f"{reg}/costguard-worker"
+          data["remediationWorker"]["image"]["tag"] = tag
+          data.setdefault("frontend", {}).setdefault("image", {})["repository"] = f"{reg}/costguard-frontend"
+          data["frontend"]["image"]["tag"] = tag
+          p.write_text(yaml.safe_dump(data, sort_keys=False))
+          EOF
+
+          git config user.name "costguard-ci[bot]"
+          git config user.email "costguard-ci@users.noreply.github.com"
+          git add deploy/helm/costguard/values-dev.yaml
+          git diff --cached --quiet || (git commit -m "chore(gitops): bump dev images to sha-${GITHUB_SHA}" && git push)

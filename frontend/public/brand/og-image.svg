@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" fill="none">
+  <defs>
+    <radialGradient id="cg-mint-og-glow" cx="50%" cy="0%" r="75%">
+      <stop offset="0%" stop-color="#51F0A8" stop-opacity="0.28"/>
+      <stop offset="65%" stop-color="#E6ECE9" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="630" fill="#E6ECE9"/>
+  <rect width="1200" height="630" fill="url(#cg-mint-og-glow)"/>
+  <g opacity="0.28" stroke="#C1CEC8" stroke-width="1">
+    <path d="M0 140H1200M0 280H1200M0 420H1200M220 0V630M520 0V630M820 0V630M1060 0V630"/>
+  </g>
+  <rect x="64" y="64" width="1072" height="502" rx="28" fill="#F6F9F7" stroke="#C1CEC8" stroke-width="2"/>
+  <g transform="translate(108, 108) scale(2)">
+    <rect width="32" height="32" rx="8" fill="#E6ECE9" stroke="#C1CEC8" stroke-width="1"/>
+    <path d="M16 3.5L26 7.1V15C26 21 21.8 25.9 16 28.2C10.2 25.9 6 21 6 15V7.1L16 3.5Z" fill="#CCF6E3" stroke="#146943" stroke-width="1.9" stroke-linejoin="round"/>
+    <path d="M10.6 19.2C8.7 19.2 7.4 17.8 7.4 16.1C7.4 14.5 8.5 13.3 9.9 13C10.5 10.8 12.5 9.4 14.8 9.4C17.3 9.4 19.3 11 19.8 13.2L15.4 19.2H10.6Z" fill="#091510"/>
+    <path d="M20.4 12.6L15.7 19.4" stroke="#146943" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M21.4 14.6V20.6M19.2 18.6L21.4 20.8L23.6 18.6" stroke="#146943" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="192" y="152" fill="#091510" font-family="'Plus Jakarta Sans', system-ui, sans-serif" font-size="38" font-weight="700" letter-spacing="-0.03em">Cost<tspan fill="#146943">Guard</tspan></text>
+  <text x="108" y="264" fill="#091510" font-family="'Plus Jakarta Sans', system-ui, sans-serif" font-size="56" font-weight="700" letter-spacing="-0.03em">Stop paying for AWS</text>
+  <text x="108" y="334" fill="#146943" font-family="'Plus Jakarta Sans', system-ui, sans-serif" font-size="56" font-weight="700" letter-spacing="-0.03em">resources you don&apos;t use.</text>
+  <text x="108" y="400" fill="#394D44" font-family="'Plus Jakarta Sans', system-ui, sans-serif" font-size="25" font-weight="400">Cross-account IAM role scanning. Guarded auto-fix with snapshots &amp; audit logs.</text>
+  <rect x="108" y="468" width="256" height="46" rx="23" fill="#51F0A8" stroke="#146943"/>
+  <text x="134" y="497" fill="#041B11" font-family="'Plus Jakarta Sans', system-ui, sans-serif" font-size="18" font-weight="700">Read-only role by default</text>
+  <rect x="384" y="468" width="244" height="46" rx="23" fill="#CCF6E3" stroke="#146943"/>
+  <text x="412" y="497" fill="#093723" font-family="'Plus Jakarta Sans', system-ui, sans-serif" font-size="18" font-weight="600">Zero access keys stored</text>
+  <rect x="648" y="468" width="258" height="46" rx="23" fill="#D5E0DB" stroke="#677A71"/>
+  <text x="676" y="497" fill="#091510" font-family="'Plus Jakarta Sans', system-ui, sans-serif" font-size="18" font-weight="600">Rollback &amp; immutable audit</text>
+</svg>

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <body style="margin:0;padding:24px;background-color:#000000;font-family:'Plus Jakarta Sans',system-ui,-apple-system,sans-serif;color:#f5f5f5;line-height:1.6">
+    <div style="max-width:560px;margin:0 auto;background-color:#0a0a0a;border:1px solid #2e2e30;border-radius:22px;padding:28px">
+      <div style="font-size:15px;font-weight:700;color:#f5f5f5;margin-bottom:16px">Cost<span style="color:#51f0a8">Guard</span></div>
+      <h1 style="margin:0 0 12px;font-size:20px;color:#f5f5f5">Welcome to CostGuard, {{full_name}}</h1>
+      <p style="margin:0 0 12px;color:#a3a3a3;font-size:14px">
+        Your CostGuard FinOps workspace (<strong style="color:#f5f5f5">{{organization_name}}</strong>) is ready. Connect an AWS account using our least-privilege CloudFormation IAM role, or start exploring right away with sample sandbox data.
+      </p>
+      <p style="margin:24px 0">
+        <a href="{{dashboard_url}}" style="display:inline-block;background-color:#51f0a8;color:#041b11;padding:12px 24px;border-radius:9999px;text-decoration:none;font-weight:700;font-size:14px">Open CostGuard Onboarding</a>
+      </p>
+      <ul style="margin:0 0 16px;padding-left:18px;color:#a3a3a3;font-size:13px">
+        <li>Read-only IAM access by default (`CostGuardScanRole`)</li>
+        <li>No long-term AWS access keys ever stored</li>
+        <li>Every remediation action captured in an immutable audit log</li>
+      </ul>
+      <hr style="border:none;border-top:1px solid #2e2e30;margin:20px 0" />
+      <p style="margin:0;font-size:12px;color:#a3a3a3">You received this message because a workspace was created with {{email}}.</p>
+    </div>
+  </body>
+</html>

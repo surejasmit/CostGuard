@@ -1,0 +1,18 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: costguard-policies
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/ORG_OR_USER/Cost-Optimizer.git
+    targetRevision: main
+    path: deploy/policies
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kyverno
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
