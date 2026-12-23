@@ -1,7 +1,9 @@
+import logging
 import uuid
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
+from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -40,6 +42,7 @@ from app.services.aws_sts import (
 from app.services.cache import api_cache, invalidate_org_cache
 from app.services.kms import KmsEncryptionService
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/accounts", tags=["accounts"])
 
 
@@ -50,10 +53,15 @@ def _kms_context(org_id: uuid.UUID, account_id: uuid.UUID) -> dict[str, str]:
 def _to_account_response(account: AWSAccount, kms: KmsEncryptionService) -> AccountResponse:
     role_arn: str | None = None
     if account.role_arn_encrypted:
-        role_arn = kms.decrypt(
-            account.role_arn_encrypted,
-            context=_kms_context(account.org_id, account.id),
-        )
+        try:
+            role_arn = kms.decrypt(
+                account.role_arn_encrypted,
+                context=_kms_context(account.org_id, account.id),
+            )
+        except (BotoCoreError, ClientError, ValueError) as exc:
+            logger.warning("KMS decrypt skipped for account %s: %s", account.id, exc)
+            if "(Demo" in account.name and account.aws_account_id:
+                role_arn = f"arn:aws:iam::{account.aws_account_id}:role/CostGuardScanRole"
     return AccountResponse(
         id=account.id,
         org_id=account.org_id,
