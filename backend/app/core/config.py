@@ -118,8 +118,17 @@ class Settings(BaseSettings):
     EVENTBRIDGE_ROLE_ARN: str = "arn:aws:iam::000000000000:role/CostGuardSchedulerRole"
 
     FRONTEND_BASE_URL: str = "http://localhost:5173"
+    EMAIL_FROM: str | None = None
     SES_SENDER_EMAIL: str = "alerts@costguard.local"
     NOTIFICATIONS_ENABLED: bool = True
+
+    # Optional transactional email providers (preferred over SES sandbox in cloud deploys)
+    RESEND_API_KEY: str | None = None
+    SMTP_HOST: str | None = None
+    SMTP_PORT: int = 587
+    SMTP_USER: str | None = None
+    SMTP_PASSWORD: str | None = None
+    SMTP_USE_TLS: bool = True
 
     RATE_LIMIT_AUTH: str = "20/minute"
     RATE_LIMIT_DEFAULT: str = "120/minute"

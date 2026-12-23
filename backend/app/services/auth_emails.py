@@ -1,17 +1,22 @@
 import html
 import logging
+import smtplib
+import ssl
 from collections import deque
 from dataclasses import dataclass
+from email.message import EmailMessage
 from typing import Any
 
+import httpx
 from botocore.config import Config as BotoConfig
 from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import BackgroundTasks
 
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
 from app.services.kms import _build_boto_session
 
 logger = logging.getLogger(__name__)
+_PROD_ENVS = {"prod", "production"}
 
 
 @dataclass(frozen=True)
@@ -28,7 +33,7 @@ _DEV_OUTBOX: deque[dict[str, Any]] = deque(maxlen=50)
 
 def get_dev_outbox(email: str | None = None) -> list[dict[str, Any]]:
     settings = get_settings()
-    if settings.ENVIRONMENT == "prod":
+    if settings.ENVIRONMENT.lower() in _PROD_ENVS:
         return []
     items = list(_DEV_OUTBOX)
     if email:
@@ -104,9 +109,94 @@ def render_password_reset_email(*, full_name: str, reset_url: str) -> tuple[str,
     return subject, text_body, html_body
 
 
-def _send_ses_email_sync(*, to_email: str, subject: str, text_body: str, html_body: str) -> None:
+def _resolve_sender(settings: Settings) -> str:
+    if settings.EMAIL_FROM and settings.EMAIL_FROM.strip():
+        return settings.EMAIL_FROM.strip()
+    if settings.SMTP_USER and "@" in settings.SMTP_USER:
+        return settings.SMTP_USER.strip()
+    return settings.SES_SENDER_EMAIL
+
+
+def _send_via_resend(
+    *, api_key: str, sender: str, to_email: str, subject: str, text_body: str, html_body: str
+) -> None:
+    resp = httpx.post(
+        "https://api.resend.com/emails",
+        headers={"Authorization": f"Bearer {api_key}"},
+        json={
+            "from": sender,
+            "to": [to_email],
+            "subject": subject,
+            "text": text_body,
+            "html": html_body,
+        },
+        timeout=8.0,
+    )
+    resp.raise_for_status()
+    logger.info("Auth email delivered via Resend to %s", to_email)
+
+
+def _send_via_smtp(
+    *,
+    settings: Settings,
+    sender: str,
+    to_email: str,
+    subject: str,
+    text_body: str,
+    html_body: str,
+) -> None:
+    msg = EmailMessage()
+    msg["From"] = sender
+    msg["To"] = to_email
+    msg["Subject"] = subject
+    msg.set_content(text_body)
+    msg.add_alternative(html_body, subtype="html")
+
+    tls_ctx = ssl.create_default_context()
+    if settings.SMTP_PORT == 465:
+        with smtplib.SMTP_SSL(
+            settings.SMTP_HOST or "", settings.SMTP_PORT, context=tls_ctx, timeout=8
+        ) as srv:
+            srv.login(settings.SMTP_USER or "", settings.SMTP_PASSWORD or "")
+            srv.send_message(msg)
+    else:
+        with smtplib.SMTP(settings.SMTP_HOST or "", settings.SMTP_PORT, timeout=8) as srv:
+            if settings.SMTP_USE_TLS:
+                srv.starttls(context=tls_ctx)
+            srv.login(settings.SMTP_USER or "", settings.SMTP_PASSWORD or "")
+            srv.send_message(msg)
+    logger.info("Auth email delivered via SMTP to %s", to_email)
+
+
+def _send_auth_email_sync(
+    *, to_email: str, subject: str, text_body: str, html_body: str
+) -> None:
     settings = get_settings()
+    sender = _resolve_sender(settings)
+
     try:
+        if settings.RESEND_API_KEY:
+            _send_via_resend(
+                api_key=settings.RESEND_API_KEY.strip(),
+                sender=sender,
+                to_email=to_email,
+                subject=subject,
+                text_body=text_body,
+                html_body=html_body,
+            )
+            return
+
+        if settings.SMTP_HOST and settings.SMTP_USER and settings.SMTP_PASSWORD:
+            _send_via_smtp(
+                settings=settings,
+                sender=sender,
+                to_email=to_email,
+                subject=subject,
+                text_body=text_body,
+                html_body=html_body,
+            )
+            return
+
         kwargs: dict[str, Any] = {
             "region_name": settings.AWS_REGION,
             "config": BotoConfig(connect_timeout=3, read_timeout=5, retries={"max_attempts": 1}),
@@ -115,7 +205,7 @@ def _send_ses_email_sync(*, to_email: str, subject: str, text_body: str, html_bo
             kwargs["endpoint_url"] = settings.AWS_ENDPOINT_URL
         ses = _build_boto_session().client("ses", **kwargs)
         ses.send_email(
-            Source=settings.SES_SENDER_EMAIL,
+            Source=sender,
             Destination={"ToAddresses": [to_email]},
             Message={
                 "Subject": {"Data": subject, "Charset": "UTF-8"},
@@ -125,9 +215,9 @@ def _send_ses_email_sync(*, to_email: str, subject: str, text_body: str, html_bo
                 },
             },
         )
-    except (ClientError, BotoCoreError, Exception):
-        # Never crash onboarding or leak token contents on SES sandbox restrictions in dev
-        logger.info("Auth email delivery skipped or unavailable for SES sandbox environment")
+        logger.info("Auth email delivered via AWS SES to %s", to_email)
+    except (ClientError, BotoCoreError, httpx.HTTPError, smtplib.SMTPException, OSError) as exc:
+        logger.warning("Auth email delivery failed for %s: %s", to_email, exc)
 
 
 def dispatch_auth_email(
@@ -139,10 +229,10 @@ def dispatch_auth_email(
     action_url: str | None = None,
     background_tasks: BackgroundTasks | None = None,
 ) -> None:
-    """Record non-prod outbox previews synchronously and offload SES send off-request."""
+    """Record non-prod outbox previews synchronously and offload email send off-request."""
     settings = get_settings()
     normalized = to_email.lower().strip()
-    if settings.ENVIRONMENT != "prod":
+    if settings.ENVIRONMENT.lower() not in _PROD_ENVS:
         _DEV_OUTBOX.append(
             {
                 "to_email": normalized,
@@ -152,19 +242,27 @@ def dispatch_auth_email(
             }
         )
 
-    if not settings.NOTIFICATIONS_ENABLED or settings.ENVIRONMENT == "test":
+    if settings.ENVIRONMENT == "test":
+        return
+
+    has_direct_provider = bool(
+        settings.RESEND_API_KEY
+        or (settings.SMTP_HOST and settings.SMTP_USER and settings.SMTP_PASSWORD)
+    )
+    if not settings.NOTIFICATIONS_ENABLED and not has_direct_provider:
+        logger.info("Auth email skipped (notifications disabled and no Resend/SMTP configured)")
         return
 
     if background_tasks is not None:
         background_tasks.add_task(
-            _send_ses_email_sync,
+            _send_auth_email_sync,
             to_email=normalized,
             subject=subject,
             text_body=text_body,
             html_body=html_body,
         )
     else:
-        _send_ses_email_sync(
+        _send_auth_email_sync(
             to_email=normalized,
             subject=subject,
             text_body=text_body,
