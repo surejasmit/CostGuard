@@ -293,6 +293,7 @@ async function run() {
     assert(launchCheck.bg !== "rgba(0, 0, 0, 0)" && launchCheck.bg !== launchCheck.color, `Launch Stack button must have solid contrasting background, got bg=${launchCheck.bg} color=${launchCheck.color}`);
     assert(launchCheck.href.includes(".console.aws.amazon.com/cloudformation/home"), `Expected regional AWS CloudFormation console URL, got ${launchCheck.href}`);
     assert(launchCheck.href.includes("param_ExternalId=cg-ext-"), "Expected auto-filled ExternalId in launch URL");
+    assert.equal(await page.locator('text=Trusted Principal').count(), 0, "Platform principal ARN must stay hidden in onboarding UI");
     await shot(page, "after-accounts-step2-light.png");
     await page.locator('[aria-label="Switch theme"], button[aria-label*="theme"], [role="button"]').first().click();
     await page.waitForTimeout(100);

@@ -58,7 +58,7 @@ const DOC_ARTICLES: DocArticle[] = [
   --template-file infra/cloudformation/costguard-onboarding.yaml \\
   --capabilities CAPABILITY_NAMED_IAM \\
   --parameter-overrides \\
-    CostGuardPrincipalArn=arn:aws:iam::631865398827:root \\
+    CostGuardPrincipalArn=<your-cloudora-principal-arn> \\
     ExternalId=<your-generated-external-id> \\
     EnableRemediationRole=false`,
         },

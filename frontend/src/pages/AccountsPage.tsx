@@ -411,13 +411,6 @@ export function AccountsPage() {
                     <CopyButton value={onboarding.external_id} label="Copy External ID" />
                   </div>
                 </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-muted-foreground">Trusted Principal</span>
-                  <div className="flex items-center gap-1.5">
-                    <code className="font-mono text-foreground">{onboarding.platform_principal_arn}</code>
-                    <CopyButton value={onboarding.platform_principal_arn} label="Copy Principal ARN" />
-                  </div>
-                </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-3">
