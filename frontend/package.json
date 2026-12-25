@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "tsc -b --noEmit",
     "lint:tokens": "node scripts/check-design-tokens.mjs && node scripts/check-token-contrast.mjs",
+    "test:e2e": "node tests/e2e-post-login.mjs",
     "screenshots": "node scripts/capture-screenshots.mjs",
     "preview": "vite preview"
   },

@@ -527,6 +527,39 @@ dialog.cg-sheet-dialog[open] {
   background-color: var(--card);
 }
 
+.cg-table th,
+.cg-table td {
+  padding: 0.72rem 0.75rem;
+  vertical-align: middle;
+}
+
+.cg-table th:first-child,
+.cg-table td:first-child {
+  padding-left: 1rem;
+}
+
+.cg-table th:last-child,
+.cg-table td:last-child {
+  padding-right: 1rem;
+}
+
+.cg-table thead th {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted-foreground);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.cg-table thead th:not(.text-right):not(.text-center) {
+  text-align: left;
+}
+
+.cg-table tbody tr + tr td,
+.cg-table tbody tr + tr th[scope="row"] {
+  border-top: 1px solid var(--border);
+}
+
 .cg-table tbody tr:nth-child(even) {
   background-color: color-mix(in oklab, var(--muted) 22%, transparent);
 }
@@ -537,7 +570,9 @@ dialog.cg-sheet-dialog[open] {
 }
 
 .cg-table[data-density="dense"] th,
-.cg-table[data-density="dense"] td {
+.cg-table[data-density="dense"] td,
+[data-density="dense"] .cg-table th,
+[data-density="dense"] .cg-table td {
   padding-top: 0.45rem;
   padding-bottom: 0.45rem;
 }
@@ -550,7 +585,12 @@ dialog.cg-sheet-dialog[open] {
   .cg-table-responsive tbody tr {
     display: block;
     border-bottom: 1px solid var(--border);
-    padding: 0.75rem 0.25rem;
+    padding: 0.75rem 1rem;
+  }
+
+  .cg-table-responsive tbody tr + tr td,
+  .cg-table-responsive tbody tr + tr th[scope="row"] {
+    border-top: 0;
   }
 
   .cg-table-responsive td,
@@ -558,9 +598,20 @@ dialog.cg-sheet-dialog[open] {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
     gap: 0.45rem 0.75rem;
-    padding: 0.3rem 0;
+    padding: 0.35rem 0;
     text-align: right;
+    white-space: normal;
+    min-width: 0;
+  }
+
+  .cg-table-responsive th[scope="row"]:first-child,
+  .cg-table-responsive td:first-child,
+  .cg-table-responsive th[scope="row"]:last-child,
+  .cg-table-responsive td:last-child {
+    padding-left: 0;
+    padding-right: 0;
   }
 
   .cg-table-responsive td::before,

@@ -43,6 +43,15 @@ export function isSessionExpiringSoon(skewSeconds = 30): boolean {
   return Date.now() + skewSeconds * 1000 >= accessExpiresAtMs;
 }
 
+export const SESSION_EXPIRED_EVENT = "cg:session-expired";
+
+function notifySessionExpired(): void {
+  clearSessionState();
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT));
+  }
+}
+
 export async function tryRefresh(): Promise<boolean> {
   if (refreshInFlight) return refreshInFlight;
   refreshInFlight = (async () => {
@@ -57,7 +66,7 @@ export async function tryRefresh(): Promise<boolean> {
         body: "{}",
       });
       if (!res.ok) {
-        clearSessionState();
+        notifySessionExpired();
         return false;
       }
       const data = (await res.json()) as TokenResponse;
@@ -121,6 +130,8 @@ export async function apiRequest<T>(
     if (ok) {
       return apiRequest<T>(path, options, false);
     }
+  } else if (res.status === 401 && !isAuthExchange && path !== "/auth/me") {
+    notifySessionExpired();
   }
   if (!res.ok) {
     const errBody = await res.json().catch(() => ({ detail: res.statusText }));

@@ -90,9 +90,9 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       {...rest}
     >
       {/* Keep widest label footprint in layout so width does not jump between idle and loading */}
-      <span className={loading || success ? "invisible inline-flex items-center gap-1.5" : "inline-flex items-center gap-1.5"}>
+      <span className={loading || success ? "invisible inline-flex items-center justify-center gap-1.5" : "inline-flex items-center justify-center gap-1.5"}>
         {icon}
-        <span>{children}</span>
+        <span className="inline-flex items-center justify-center gap-1.5">{children}</span>
       </span>
 
       {(loading || success) && (

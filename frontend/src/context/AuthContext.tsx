@@ -1,5 +1,7 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 import {
+  SESSION_EXPIRED_EVENT,
   apiRequest,
   clearSessionState,
   fetchCurrentUser,
@@ -28,10 +30,28 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const expiredToastShownRef = useRef(false);
 
   const refreshUser = useCallback(async () => {
     const me = await fetchCurrentUser();
+    expiredToastShownRef.current = false;
     setUser(me);
+  }, []);
+
+  useEffect(() => {
+    const onExpired = () => {
+      clearSessionState();
+      queryClient.clear();
+      setUser((prev) => {
+        if (prev && !expiredToastShownRef.current) {
+          expiredToastShownRef.current = true;
+          toast.error("Your session expired. Sign in again to continue.");
+        }
+        return null;
+      });
+    };
+    window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
   }, []);
 
   useEffect(() => {

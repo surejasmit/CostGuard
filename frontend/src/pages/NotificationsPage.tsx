@@ -22,6 +22,7 @@ export function NotificationsPage() {
   const [chName, setChName] = useState("");
   const [chType, setChType] = useState<"slack" | "email">("slack");
   const [chTarget, setChTarget] = useState("");
+  const [channelErr, setChannelErr] = useState<string | null>(null);
 
   const [showAddSchedule, setShowAddSchedule] = useState(false);
   const [schedAcct, setSchedAcct] = useState("");
@@ -157,44 +158,71 @@ export function NotificationsPage() {
           <form
             onSubmit={(e) => {
               e.preventDefault();
+              const cleanName = chName.trim();
+              const cleanTarget = chTarget.trim();
+              if (!cleanName) {
+                setChannelErr("Enter a channel name.");
+                return;
+              }
+              if (chType === "slack" && !/^https:\/\/.+/.test(cleanTarget)) {
+                setChannelErr("Enter a valid https:// Slack webhook URL.");
+                return;
+              }
+              if (chType === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanTarget)) {
+                setChannelErr("Enter a valid email address.");
+                return;
+              }
+              setChannelErr(null);
               addChannelMutation.mutate();
             }}
-            className="grid grid-cols-1 gap-3 sm:grid-cols-4 rounded-[var(--radius-md)] border border-border bg-background p-3"
+            className="space-y-3 rounded-[var(--radius-md)] border border-border bg-background p-3"
           >
-            <input
-              type="text"
-              required
-              placeholder="Channel name"
-              value={chName}
-              onChange={(e) => setChName(e.target.value)}
-              className="cg-input px-2.5 py-1.5 text-sm"
-            />
-            <select
-              value={chType}
-              onChange={(e) => setChType(e.target.value as "slack" | "email")}
-              aria-label="Channel type"
-              className="cg-input px-2.5 py-1.5 text-sm"
-            >
-              <option value="slack">Slack webhook</option>
-              <option value="email">Email (SES)</option>
-            </select>
-            <input
-              type="text"
-              required
-              placeholder={chType === "slack" ? "https://hooks.slack.com/..." : "ops@company.com"}
-              value={chTarget}
-              onChange={(e) => setChTarget(e.target.value)}
-              className="cg-input px-2.5 py-1.5 text-sm"
-            />
-            <Button
-              type="submit"
-              variant="primary"
-              size="sm"
-              disabled={chType === "slack" && !slackAllowed}
-              loading={addChannelMutation.isPending}
-            >
-              Save channel
-            </Button>
+            {channelErr && <NoticeBanner tone="error" message={channelErr} />}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+              <input
+                type="text"
+                required
+                placeholder="Channel name"
+                value={chName}
+                onChange={(e) => {
+                  setChName(e.target.value);
+                  if (channelErr) setChannelErr(null);
+                }}
+                className="cg-input px-2.5 py-1.5 text-sm"
+              />
+              <select
+                value={chType}
+                onChange={(e) => {
+                  setChType(e.target.value as "slack" | "email");
+                  setChannelErr(null);
+                }}
+                aria-label="Channel type"
+                className="cg-input px-2.5 py-1.5 text-sm"
+              >
+                <option value="slack">Slack webhook</option>
+                <option value="email">Email (SES)</option>
+              </select>
+              <input
+                type={chType === "email" ? "email" : "url"}
+                required
+                placeholder={chType === "slack" ? "https://hooks.slack.com/..." : "ops@company.com"}
+                value={chTarget}
+                onChange={(e) => {
+                  setChTarget(e.target.value);
+                  if (channelErr) setChannelErr(null);
+                }}
+                className="cg-input px-2.5 py-1.5 text-sm"
+              />
+              <Button
+                type="submit"
+                variant="primary"
+                size="sm"
+                disabled={chType === "slack" && !slackAllowed}
+                loading={addChannelMutation.isPending}
+              >
+                Save channel
+              </Button>
+            </div>
           </form>
         )}
 
@@ -231,7 +259,7 @@ export function NotificationsPage() {
                       type="button"
                       variant="secondary"
                       size="sm"
-                      loading={testChannelMutation.isPending}
+                      loading={testChannelMutation.isPending && testChannelMutation.variables?.id === ch.id}
                       onClick={() => testChannelMutation.mutate(ch)}
                     >
                       <Send className="h-3.5 w-3.5" aria-hidden="true" />

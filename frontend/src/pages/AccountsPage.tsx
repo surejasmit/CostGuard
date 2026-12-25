@@ -92,6 +92,24 @@ export function AccountsPage() {
     }
   }, [activeScanQuery.data, qc]);
 
+  useEffect(() => {
+    if (!openMenuId) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpenMenuId(null);
+    };
+    const onMouseDown = (e: MouseEvent) => {
+      if (!(e.target instanceof Element && e.target.closest("[data-row-menu]"))) {
+        setOpenMenuId(null);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onMouseDown);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", onMouseDown);
+    };
+  }, [openMenuId]);
+
   const initMutation = useMutation({
     mutationFn: () =>
       apiRequest<OnboardingInitResponse>("/accounts/onboarding", {
@@ -325,7 +343,11 @@ export function AccountsPage() {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                if (!name.trim()) return;
+                if (!name.trim()) {
+                  setWizardErr("Enter an account label.");
+                  return;
+                }
+                setWizardErr(null);
                 initMutation.mutate();
               }}
               className="space-y-4 max-w-lg"
@@ -482,7 +504,7 @@ export function AccountsPage() {
       ) : accounts.length === 0 ? null : (
         <div className="cg-card overflow-hidden">
           <div className="cg-table-wrap">
-            <table className="cg-table">
+            <table className="cg-table cg-table-responsive">
               <thead>
                 <tr>
                   <th>Account</th>
@@ -495,42 +517,44 @@ export function AccountsPage() {
               <tbody>
                 {accounts.map((acct) => (
                   <tr key={acct.id}>
-                    <td>
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium text-foreground">{acct.name}</span>
-                        {acct.name.includes("(Demo data)") && <DemoDataLabel />}
+                    <th scope="row" data-label="Account" className="text-left font-normal">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center justify-end sm:justify-start gap-2">
+                          <span className="font-medium text-foreground break-words">{acct.name}</span>
+                          {acct.name.includes("(Demo data)") && <DemoDataLabel />}
+                        </div>
+                        <div className="mt-0.5 flex flex-wrap items-center justify-end sm:justify-start gap-1.5 text-xs text-muted-foreground font-mono">
+                          <span>{acct.aws_account_id ?? "Pending verification"}</span>
+                          {acct.aws_account_id && (
+                            <CopyButton value={acct.aws_account_id} label="Copy AWS Account ID" />
+                          )}
+                        </div>
                       </div>
-                      <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground font-mono">
-                        <span>{acct.aws_account_id ?? "Pending verification"}</span>
-                        {acct.aws_account_id && (
-                          <CopyButton value={acct.aws_account_id} label="Copy AWS Account ID" />
-                        )}
-                      </div>
-                    </td>
+                    </th>
 
-                    <td>
+                    <td data-label="Status">
                       <StatusPill
                         label={acct.status === "error" ? "Needs attention" : acct.status}
                         tone={accountStatusTone(acct.status)}
                       />
                     </td>
 
-                    <td className="text-xs text-muted-foreground">
+                    <td data-label="Access mode" className="text-xs text-muted-foreground">
                       {acct.has_remediation_role ? "Read + Remediation" : "Read-only"}
                     </td>
 
-                    <td className="text-xs text-muted-foreground whitespace-nowrap">
+                    <td data-label="Last verified" className="text-xs text-muted-foreground whitespace-nowrap">
                       {acct.last_verified_at ? <RelativeTime value={acct.last_verified_at} /> : "Never"}
                     </td>
 
-                    <td className="text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1.5 relative">
+                    <td data-label="Action" className="text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1.5 relative" data-row-menu="">
                         {canAct && acct.status === "connected" && (
                           <Button
                             type="button"
                             variant="secondary"
                             size="sm"
-                            loading={scanMutation.isPending}
+                            loading={scanMutation.isPending && scanMutation.variables === acct.id}
                             onClick={() => scanMutation.mutate(acct.id)}
                           >
                             <Play className="h-3.5 w-3.5" aria-hidden="true" />
@@ -542,7 +566,7 @@ export function AccountsPage() {
                             type="button"
                             variant="primary"
                             size="sm"
-                            loading={verifyMutation.isPending}
+                            loading={verifyMutation.isPending && verifyMutation.variables === acct.id}
                             onClick={() => verifyMutation.mutate(acct.id)}
                           >
                             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />

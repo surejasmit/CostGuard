@@ -15,6 +15,7 @@ import {
 import { Button } from "../components/ui/Button";
 import { useAuth } from "../context/AuthContext";
 import { apiRequest, makeIdempotencyKey } from "../lib/api";
+import { SUPPORTED_REMEDIATION_ACTIONS } from "../lib/plainLanguage";
 import { queryKeys } from "../lib/queryClient";
 import type { AwsAccount, DryRunResponse, Finding, RemediationJob } from "../types/api";
 
@@ -31,9 +32,16 @@ export function FindingDetailPage() {
     queryFn: ({ signal }) => apiRequest<Finding>(`/findings/${id}`, { signal }),
   });
 
+  const canPreviewDryRun = Boolean(
+    id &&
+      canAct &&
+      findingQuery.data?.status === "open" &&
+      SUPPORTED_REMEDIATION_ACTIONS.has(findingQuery.data.recommended_action)
+  );
+
   const dryRunQuery = useQuery({
     queryKey: ["finding-dry-run", id],
-    enabled: Boolean(id) && canAct,
+    enabled: canPreviewDryRun,
     queryFn: ({ signal }) =>
       apiRequest<DryRunResponse>("/remediations/dry-run", {
         method: "POST",

@@ -105,10 +105,46 @@ export function FindingsPage() {
 
   useEffect(() => {
     const urlTab = searchParams.get("tab");
-    if (urlTab === "approvals") setTab("approvals");
+    setTab(urlTab === "approvals" ? "approvals" : "findings");
     const urlStatus = searchParams.get("status");
-    if (urlStatus) setStatusFilter(urlStatus);
+    if (urlStatus !== null) setStatusFilter(urlStatus);
+    const urlType = searchParams.get("type");
+    if (urlType !== null) setTypeFilter(urlType);
+    const urlRisk = searchParams.get("risk");
+    if (urlRisk !== null) setRiskFilter(urlRisk);
+    const urlSort = searchParams.get("sort");
+    if (urlSort !== null) setSortBy(urlSort);
+    const urlQ = searchParams.get("q");
+    if (urlQ !== null) setSearchText(urlQ);
+    if (searchParams.get("view") === "high_impact") setMinSavings(50);
   }, [searchParams]);
+
+  useEffect(() => {
+    if (!openMenuId) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpenMenuId(null);
+    };
+    const onMouseDown = (e: MouseEvent) => {
+      if (!(e.target instanceof Element && e.target.closest("[data-row-menu]"))) {
+        setOpenMenuId(null);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onMouseDown);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", onMouseDown);
+    };
+  }, [openMenuId]);
+
+  const updateUrlFilter = (updates: Record<string, string | null>) => {
+    const params = new URLSearchParams(searchParams);
+    for (const [key, val] of Object.entries(updates)) {
+      if (!val) params.delete(key);
+      else params.set(key, val);
+    }
+    setSearchParams(params, { replace: true });
+  };
 
   const filterKey = useMemo(() => {
     const p = new URLSearchParams();
@@ -360,15 +396,19 @@ export function FindingsPage() {
     if (view === "all_open") {
       setStatusFilter("open");
       setMinSavings(0);
+      updateUrlFilter({ status: "open", type: null, risk: null, view: null });
     } else if (view === "high_impact") {
       setStatusFilter("open");
       setMinSavings(50);
+      updateUrlFilter({ status: "open", type: null, risk: null, view: "high_impact" });
     } else if (view === "remediated") {
       setStatusFilter("remediated");
       setMinSavings(0);
+      updateUrlFilter({ status: "remediated", type: null, risk: null, view: null });
     } else {
       setStatusFilter("ignored");
       setMinSavings(0);
+      updateUrlFilter({ status: "ignored", type: null, risk: null, view: null });
     }
   };
 
@@ -525,7 +565,11 @@ export function FindingsPage() {
               <input
                 type="search"
                 value={searchText}
-                onChange={(e) => setSearchText(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSearchText(val);
+                  updateUrlFilter({ q: val.trim() ? val : null });
+                }}
                 placeholder="Search ID, region, owner..."
                 aria-label="Search findings"
                 className="cg-input w-full pl-8 pr-3 py-1.5 text-sm"
@@ -535,8 +579,11 @@ export function FindingsPage() {
             <select
               value={statusFilter}
               onChange={(e) => {
+                const val = e.target.value;
                 setOffset(0);
-                setStatusFilter(e.target.value);
+                setStatusFilter(val);
+                setMinSavings(0);
+                updateUrlFilter({ status: val, view: null });
               }}
               aria-label="Filter by status"
               className="cg-input px-2.5 py-1.5 text-sm"
@@ -550,8 +597,10 @@ export function FindingsPage() {
             <select
               value={typeFilter}
               onChange={(e) => {
+                const val = e.target.value;
                 setOffset(0);
-                setTypeFilter(e.target.value);
+                setTypeFilter(val);
+                updateUrlFilter({ type: val || null });
               }}
               aria-label="Filter by resource type"
               className="cg-input px-2.5 py-1.5 text-sm"
@@ -615,8 +664,10 @@ export function FindingsPage() {
                 <select
                   value={riskFilter}
                   onChange={(e) => {
+                    const val = e.target.value;
                     setOffset(0);
-                    setRiskFilter(e.target.value);
+                    setRiskFilter(val);
+                    updateUrlFilter({ risk: val || null });
                   }}
                   className="cg-input px-2 py-1 text-xs"
                 >
@@ -631,7 +682,11 @@ export function FindingsPage() {
                 Sort by
                 <select
                   value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setSortBy(val);
+                    updateUrlFilter({ sort: val === "savings_desc" ? null : val });
+                  }}
                   className="cg-input px-2 py-1 text-xs"
                 >
                   <option value="savings_desc">Highest savings</option>
@@ -908,7 +963,7 @@ export function FindingsPage() {
                             className="text-right whitespace-nowrap"
                             onClick={(e) => e.stopPropagation()}
                           >
-                            <div className="inline-flex items-center gap-1 relative">
+                            <div className="inline-flex items-center gap-1 relative" data-row-menu="">
                               <Button
                                 type="button"
                                 variant="secondary"
