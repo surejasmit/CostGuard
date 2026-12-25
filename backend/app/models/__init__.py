@@ -10,9 +10,10 @@ from app.models.attribution import (
 from app.models.audit_log import AuditLog
 from app.models.auth_token import AuthActionToken, AuthTokenPurpose
 from app.models.aws_account import AccountStatus, AWSAccount
+from app.models.billing import BillingWebhookEvent
 from app.models.finding import Finding, FindingStatus, RiskLevel
 from app.models.notification_channel import NotificationChannel, NotificationChannelType
-from app.models.organization import Organization
+from app.models.organization import Organization, PlanTier
 from app.models.refresh_token import RefreshToken
 from app.models.remediation_job import RemediationJob, RemediationStatus
 from app.models.remediation_policy import PolicyMode, RemediationPolicy
@@ -29,11 +30,13 @@ __all__ = [
     "AuditLog",
     "AuthActionToken",
     "AuthTokenPurpose",
+    "BillingWebhookEvent",
     "Finding",
     "FindingStatus",
     "NotificationChannel",
     "NotificationChannelType",
     "Organization",
+    "PlanTier",
     "OwnerCostDaily",
     "OwnerMapping",
     "OwnerType",

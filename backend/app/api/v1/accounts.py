@@ -40,6 +40,7 @@ from app.services.aws_sts import (
     extract_account_id_from_arn,
 )
 from app.services.cache import api_cache, invalidate_org_cache
+from app.services.entitlements import check_account_limit
 from app.services.kms import KmsEncryptionService
 
 logger = logging.getLogger(__name__)
@@ -129,6 +130,12 @@ def _verify_and_update_account(
             )
 
     if scan_result.success and (remediation_verified is None or remediation_verified):
+        check_account_limit(
+            db,
+            actor.org_id,
+            exclude_account_id=account.id,
+            lock=True,
+        )
         account.status = AccountStatus.CONNECTED
         account.aws_account_id = scan_result.assumed_account_id or account.aws_account_id
         account.last_error = None
@@ -182,6 +189,7 @@ def initiate_onboarding(
     kms: KmsEncryptionService = Depends(get_kms_service),
 ) -> OnboardingInitResponse:
     settings = get_settings()
+    check_account_limit(db, current_user.org_id, lock=True)
     account_id = uuid.uuid4()
     external_id = generate_external_id()
     encrypted_external_id = kms.encrypt(

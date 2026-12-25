@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_notification_service, require_roles
 from app.db.session import get_db
-from app.models.notification_channel import NotificationChannel
+from app.models.notification_channel import NotificationChannel, NotificationChannelType
 from app.models.user import User, UserRole
 from app.schemas.notifications import (
     CreateNotificationChannelRequest,
@@ -14,6 +14,7 @@ from app.schemas.notifications import (
     UpdateNotificationChannelRequest,
 )
 from app.services.audit import record_audit_event
+from app.services.entitlements import Feature, require_feature
 from app.services.notifications import NotificationService, mask_target
 
 router = APIRouter(prefix="/notifications", tags=["notifications"])
@@ -40,6 +41,8 @@ def create_channel(
     db: Session = Depends(get_db),
     notifications: NotificationService = Depends(get_notification_service),
 ) -> NotificationChannel:
+    if payload.channel_type == NotificationChannelType.SLACK:
+        require_feature(db, current_user.org_id, Feature.SLACK_ALERTS)
     channel_id = uuid.uuid4()
     channel = NotificationChannel(
         id=channel_id,
@@ -88,6 +91,8 @@ def update_channel(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Notification channel not found"
         )
+    if channel.channel_type == NotificationChannelType.SLACK:
+        require_feature(db, current_user.org_id, Feature.SLACK_ALERTS)
 
     for field in (
         "name",
@@ -123,6 +128,8 @@ def test_channel(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Notification channel not found"
         )
+    if channel.channel_type == NotificationChannelType.SLACK:
+        require_feature(db, current_user.org_id, Feature.SLACK_ALERTS)
     notifications.send_to_channel(
         channel,
         subject="CostGuard Test Alert",

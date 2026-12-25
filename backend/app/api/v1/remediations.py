@@ -23,6 +23,7 @@ from app.schemas.remediations import (
 )
 from app.services.audit import record_audit_event
 from app.services.cache import api_cache, hash_cache_key, invalidate_org_cache
+from app.services.entitlements import Feature, require_feature
 from app.services.remediation_runner import RemediationRunnerService
 from app.services.sqs_queue import SqsQueueService
 
@@ -79,6 +80,7 @@ def evaluate_account_policies(
     db: Session = Depends(get_db),
     runner: RemediationRunnerService = Depends(get_remediation_runner),
 ) -> list[dict[str, Any]]:
+    require_feature(db, current_user.org_id, Feature.APPROVAL_QUEUE)
     account = db.scalar(
         select(AWSAccount).where(
             AWSAccount.id == payload.aws_account_id,
@@ -118,6 +120,7 @@ def request_remediation(
         prev = api_cache.get(idem_key)
         if prev is not None:
             return prev
+    require_feature(db, current_user.org_id, Feature.APPROVAL_QUEUE)
     finding = db.scalar(
         select(Finding).where(Finding.id == finding_id, Finding.org_id == current_user.org_id)
     )
@@ -193,6 +196,7 @@ def approve_remediation(
         prev = api_cache.get(idem_key)
         if prev is not None:
             return prev
+    require_feature(db, current_user.org_id, Feature.APPROVAL_QUEUE)
     job = db.scalar(
         select(RemediationJob).where(
             RemediationJob.id == job_id,
@@ -278,6 +282,7 @@ def reject_remediation(
         prev = api_cache.get(idem_key)
         if prev is not None:
             return prev
+    require_feature(db, current_user.org_id, Feature.APPROVAL_QUEUE)
     job = db.scalar(
         select(RemediationJob).where(
             RemediationJob.id == job_id,

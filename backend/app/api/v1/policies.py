@@ -4,12 +4,13 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import require_roles
 from app.db.session import get_db
-from app.models.remediation_policy import RemediationPolicy
+from app.models.remediation_policy import PolicyMode, RemediationPolicy
 from app.models.user import User, UserRole
 from app.policy.engine import SUPPORTED_REMEDIATION_ACTIONS
 from app.schemas.policies import PolicyResponse, UpsertPolicyRequest
 from app.services.audit import record_audit_event
 from app.services.cache import api_cache, invalidate_org_cache
+from app.services.entitlements import Feature, require_feature
 
 router = APIRouter(prefix="/policies", tags=["policies"])
 
@@ -54,6 +55,10 @@ def upsert_policy(
     excluded_tags.setdefault("costguard:ignore", "true")
 
     scoped_owners = [s.strip() for s in payload.scoped_owners if s.strip()]
+    if payload.mode == PolicyMode.AUTO:
+        require_feature(db, current_user.org_id, Feature.AUTO_MODE)
+    if scoped_owners:
+        require_feature(db, current_user.org_id, Feature.OWNER_SCOPED_POLICIES)
 
     policy = db.scalar(
         select(RemediationPolicy).where(

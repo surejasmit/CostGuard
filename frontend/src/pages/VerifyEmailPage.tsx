@@ -102,9 +102,16 @@ export function VerifyEmailPage() {
             size="lg"
             variant="primary"
             className="w-full"
-            onClick={() => navigate(user ? nextTarget : "/signin", { replace: true })}
+            onClick={() =>
+              navigate(
+                user
+                  ? nextTarget
+                  : `/signin${nextTarget !== "/dashboard" ? `?next=${encodeURIComponent(nextTarget)}` : ""}`,
+                { replace: true },
+              )
+            }
           >
-            {user ? "Continue to onboarding" : "Continue to sign in"}
+            {user ? "Continue" : "Continue to sign in"}
           </Button>
         </div>
       )}

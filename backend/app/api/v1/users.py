@@ -11,6 +11,7 @@ from app.models.user import User, UserRole
 from app.schemas.auth import CreateUserRequest, UpdateUserRoleRequest, UserResponse
 from app.services.audit import record_audit_event
 from app.services.cache import api_cache, invalidate_org_cache
+from app.services.entitlements import Feature, require_feature
 
 router = APIRouter(prefix="/users", tags=["users"])
 
@@ -31,6 +32,7 @@ def create_org_user(
     current_user: User = Depends(require_roles(UserRole.OWNER, UserRole.ADMIN)),
     db: Session = Depends(get_db),
 ) -> User:
+    require_feature(db, current_user.org_id, Feature.TEAM_ROLES)
     if payload.role == UserRole.OWNER and current_user.role != UserRole.OWNER:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -76,6 +78,7 @@ def update_user_role(
     current_user: User = Depends(require_roles(UserRole.OWNER)),
     db: Session = Depends(get_db),
 ) -> User:
+    require_feature(db, current_user.org_id, Feature.TEAM_ROLES)
     target = db.scalar(select(User).where(User.id == user_id, User.org_id == current_user.org_id))
     if not target:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")

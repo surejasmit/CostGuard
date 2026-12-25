@@ -183,6 +183,8 @@ def test_attach_remediation_role_on_connected_account_and_preflight_guard(
     from decimal import Decimal
 
     from app.models.finding import Finding, RiskLevel
+    from app.models.organization import PlanTier
+    from app.services.entitlements import require_test_org_plan
 
     headers = _auth_headers(client, "attach-rem@epsilon.io", "Epsilon Org")
     init_resp = client.post(
@@ -219,6 +221,7 @@ def test_attach_remediation_role_on_connected_account_and_preflight_guard(
         recommended_action="release_eip",
     )
     db_session.add(finding)
+    require_test_org_plan(db_session, acct_row.org_id, PlanTier.GROWTH)
     db_session.commit()
 
     preflight = client.post(

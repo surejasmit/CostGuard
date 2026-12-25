@@ -9,6 +9,7 @@ from app.api.v1 import (
     attribution,
     audit_logs,
     auth,
+    billing,
     dashboard,
     findings,
     health,
@@ -59,6 +60,7 @@ def create_app() -> FastAPI:
     api_prefix = "/api/v1"
     app.include_router(health.router, prefix=api_prefix)
     app.include_router(auth.router, prefix=api_prefix)
+    app.include_router(billing.router, prefix=api_prefix)
     app.include_router(users.router, prefix=api_prefix)
     app.include_router(accounts.router, prefix=api_prefix)
     app.include_router(attribution.router, prefix=api_prefix)

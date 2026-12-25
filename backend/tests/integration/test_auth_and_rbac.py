@@ -72,9 +72,17 @@ def test_auth_lifecycle_and_refresh_reuse_revocation(client: TestClient) -> None
     assert client.post("/api/v1/auth/refresh", json={"refresh_token": l_refresh}).status_code == 401
 
 
-def test_rbac_enforcement_across_roles(client: TestClient) -> None:
+def test_rbac_enforcement_across_roles(client: TestClient, db_session) -> None:
+    import uuid
+
+    from app.models.organization import PlanTier
+    from app.services.entitlements import require_test_org_plan
+
     owner_tokens = _register_owner(client)
     owner_headers = {"Authorization": f"Bearer {owner_tokens['access_token']}"}
+    org_id = uuid.UUID(client.get("/api/v1/auth/me", headers=owner_headers).json()["org_id"])
+    require_test_org_plan(db_session, org_id, PlanTier.TEAM)
+    db_session.commit()
 
     # Owner creates a viewer and an admin
     viewer_resp = client.post(

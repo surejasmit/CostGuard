@@ -1,10 +1,13 @@
+import { Link } from "react-router-dom";
 import { SettingsShell } from "../components/SettingsShell";
 import { StatusPill } from "../components/UiPrimitives";
 import { useAuth } from "../context/AuthContext";
 import { usePreferences } from "../context/PreferencesContext";
+import { useBilling } from "../hooks/useBilling";
 
 export function SettingsPage() {
   const { user } = useAuth();
+  const { data: billing } = useBilling();
   const { density, setDensity, sidebarCollapsed, setSidebarCollapsed } = usePreferences();
 
   return (
@@ -13,9 +16,12 @@ export function SettingsPage() {
       description="Profile, role access, and workspace display preferences."
     >
       <section aria-label="Profile details" className="cg-card p-5 space-y-4">
-        <div className="flex items-center justify-between gap-2 border-b border-border pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
           <h2 className="text-sm font-semibold text-foreground">Account profile</h2>
-          {user && <StatusPill label={user.role} tone="neutral" />}
+          <div className="flex items-center gap-2">
+            {billing && <StatusPill label={`${billing.plan_label} plan`} tone="lime" />}
+            {user && <StatusPill label={user.role} tone="neutral" />}
+          </div>
         </div>
 
         <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 text-sm">
@@ -24,11 +30,12 @@ export function SettingsPage() {
             <dd className="mt-1 font-medium text-foreground">{user?.email ?? "Signed in"}</dd>
           </div>
           <div>
-            <dt className="text-xs text-muted-foreground">Permissions</dt>
-            <dd className="mt-1 text-foreground">
-              {user?.role === "viewer"
-                ? "Read-only observer (approvals and scans hidden)"
-                : "Full remediation approvals, policies, and account access"}
+            <dt className="text-xs text-muted-foreground">Subscription</dt>
+            <dd className="mt-1 flex items-center gap-3 text-foreground">
+              <span>{billing?.plan_label ?? "Starter"}</span>
+              <Link to="/billing" className="text-xs font-medium text-primary hover:underline">
+                Manage billing
+              </Link>
             </dd>
           </div>
         </dl>

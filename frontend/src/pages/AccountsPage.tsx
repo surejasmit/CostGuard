@@ -14,10 +14,12 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { CopyButton, DemoDataLabel, RelativeTime } from "../components/DeveloperTools";
+import { PlanGateNotice } from "../components/PlanGateNotice";
 import { SlideOverDrawer } from "../components/SlideOverDrawer";
 import { ConfirmDialog, NoticeBanner, StatusPill } from "../components/UiPrimitives";
 import { Button } from "../components/ui/Button";
 import { useAuth } from "../context/AuthContext";
+import { useBilling } from "../hooks/useBilling";
 import { apiRequest, makeIdempotencyKey } from "../lib/api";
 import { queryKeys } from "../lib/queryClient";
 import type {
@@ -238,7 +240,11 @@ export function AccountsPage() {
   };
 
   const accounts = accountsQuery.data ?? [];
-  const showWizard = wizardOpen || (accounts.length === 0 && !accountsQuery.isLoading);
+  const { data: billing } = useBilling();
+  const atAccountLimit = Boolean(
+    billing && billing.account_limit !== null && billing.accounts_used >= billing.account_limit,
+  );
+  const showWizard = !atAccountLimit && (wizardOpen || (accounts.length === 0 && !accountsQuery.isLoading));
   const roleValid = ROLE_ARN_REGEX.test(roleArn.trim());
 
   return (
@@ -251,7 +257,7 @@ export function AccountsPage() {
           </p>
         </div>
 
-        {canAct && !showWizard && (
+        {canAct && !showWizard && !atAccountLimit && (
           <Button
             type="button"
             variant="primary"
@@ -265,6 +271,14 @@ export function AccountsPage() {
           </Button>
         )}
       </div>
+
+      {atAccountLimit && billing && (
+        <PlanGateNotice
+          requiredPlan={billing.effective_plan === "growth" ? "Team" : "Growth"}
+          featureName={`${billing.plan_label} account limit (${billing.accounts_used}/${billing.account_limit} AWS accounts)`}
+          description="Sample demo workspaces never count toward your quota. Upgrade to connect more AWS accounts."
+        />
+      )}
 
       {/* 3-Step Guided Connect Wizard (shows ONLY the current active step) */}
       {canAct && showWizard && (

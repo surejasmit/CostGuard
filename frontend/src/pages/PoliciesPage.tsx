@@ -2,9 +2,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Check, ChevronDown, Shield } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
+import { PlanGateNotice } from "../components/PlanGateNotice";
 import { ConfirmDialog, NoticeBanner, StatusPill } from "../components/UiPrimitives";
 import { Button } from "../components/ui/Button";
 import { useAuth } from "../context/AuthContext";
+import { hasEntitlement, useBilling } from "../hooks/useBilling";
 import { apiRequest } from "../lib/api";
 import { POLICY_PHRASES } from "../lib/plainLanguage";
 import { queryKeys } from "../lib/queryClient";
@@ -35,6 +37,8 @@ function PolicyRuleRow({
   actionType,
   policy,
   canEdit,
+  autoAllowed,
+  ownerScopeAllowed,
   onSave,
   saving,
   saved,
@@ -42,6 +46,8 @@ function PolicyRuleRow({
   actionType: string;
   policy: RemediationPolicy;
   canEdit: boolean;
+  autoAllowed: boolean;
+  ownerScopeAllowed: boolean;
   onSave: (actionType: string, patch: PolicyPatch) => void;
   saving: boolean;
   saved: boolean;
@@ -128,8 +134,12 @@ function PolicyRuleRow({
             >
               <option value="off">Do not flag</option>
               <option value="notify">Notify only for</option>
-              <option value="approval">Require approval to</option>
-              <option value="auto">Automatically</option>
+              <option value="approval" disabled={!autoAllowed}>
+                {autoAllowed ? "Require approval to" : "Require approval (Growth+)"}
+              </option>
+              <option value="auto" disabled={!autoAllowed}>
+                {autoAllowed ? "Automatically" : "Automatically (Growth+)"}
+              </option>
             </select>
 
             <span>{phrase.sentencePrefix}</span>
@@ -213,13 +223,15 @@ function PolicyRuleRow({
               </label>
 
               <label className="space-y-1 text-muted-foreground">
-                <span>Scoped owners (comma-separated)</span>
+                <span>
+                  Scoped owners{ownerScopeAllowed ? " (comma-separated)" : " (Team plan)"}
+                </span>
                 <input
                   type="text"
-                  disabled={!canEdit}
+                  disabled={!canEdit || !ownerScopeAllowed}
                   value={scopedOwners}
                   onChange={(e) => setScopedOwners(e.target.value)}
-                  placeholder="All owners"
+                  placeholder={ownerScopeAllowed ? "All owners" : "Requires Team plan"}
                   className="cg-input w-full px-2.5 py-1.5 text-foreground"
                 />
               </label>
@@ -270,6 +282,9 @@ function PolicyRuleRow({
 export function PoliciesPage() {
   const { user } = useAuth();
   const canEdit = user?.role === "owner" || user?.role === "admin";
+  const { data: billing } = useBilling();
+  const autoAllowed = hasEntitlement(billing, "auto_mode");
+  const ownerScopeAllowed = hasEntitlement(billing, "owner_scoped_policies");
   const qc = useQueryClient();
   const [savedAction, setSavedAction] = useState<string | null>(null);
 
@@ -348,6 +363,14 @@ export function PoliciesPage() {
         </div>
       </div>
 
+      {!autoAllowed && (
+        <PlanGateNotice
+          requiredPlan="Growth"
+          featureName="Approval queue and guarded AUTO remediation mode"
+          description="Starter includes read-only notifications and dry-run plans. Upgrade to enable approval queues and automatic cleanup."
+        />
+      )}
+
       {policiesQuery.isError && (
         <NoticeBanner
           tone="error"
@@ -376,6 +399,8 @@ export function PoliciesPage() {
                 actionType={actionType}
                 policy={p}
                 canEdit={canEdit}
+                autoAllowed={autoAllowed}
+                ownerScopeAllowed={ownerScopeAllowed}
                 saving={saveMutation.isPending && saveMutation.variables?.actionType === actionType}
                 saved={savedAction === actionType}
                 onSave={(at, patch) => saveMutation.mutate({ actionType: at, updates: patch })}

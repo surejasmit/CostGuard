@@ -19,6 +19,7 @@ from app.policy.engine import DecisionOutcome, PolicyDecision, PolicyEngine
 from app.remediators import GuardrailViolationError, RemediationContext, get_remediator
 from app.services.audit import record_audit_event
 from app.services.aws_sts import AwsStsService, _map_sts_client_error
+from app.services.entitlements import Feature, has_feature
 from app.services.kms import KmsEncryptionService
 from app.services.notifications import NotificationService
 from app.services.sqs_queue import SqsQueueService
@@ -88,6 +89,12 @@ class RemediationRunnerService:
         now: datetime | None = None,
     ) -> list[dict[str, Any]]:
         eval_now = now or datetime.now(UTC)
+        allow_queue = has_feature(db, account.org_id, Feature.APPROVAL_QUEUE)
+        allow_auto = allow_queue and has_feature(db, account.org_id, Feature.AUTO_MODE)
+        allow_owner_scope = has_feature(db, account.org_id, Feature.OWNER_SCOPED_POLICIES)
+        if not allow_queue:
+            execute_auto = False
+
         policies = {
             p.action_type: p
             for p in db.scalars(
@@ -142,7 +149,7 @@ class RemediationRunnerService:
             decision: PolicyDecision = self._policy.evaluate_finding(
                 finding,
                 policy,
-                owner=attributed_owner,
+                owner=attributed_owner if allow_owner_scope else None,
                 has_remediation_role=account.remediation_role_arn_encrypted is not None,
                 run_actions_used=run_actions_used,
                 run_savings_used=run_savings_used,
@@ -165,12 +172,20 @@ class RemediationRunnerService:
             )
 
             job_id: str | None = None
-            if finding.id not in active_finding_ids and decision.outcome in {
+            effective_outcome = decision.outcome
+            if effective_outcome == DecisionOutcome.AUTO_REMEDIATE and not allow_auto:
+                effective_outcome = (
+                    DecisionOutcome.NEEDS_APPROVAL if allow_queue else DecisionOutcome.NOTIFY_ONLY
+                )
+            elif effective_outcome == DecisionOutcome.NEEDS_APPROVAL and not allow_queue:
+                effective_outcome = DecisionOutcome.NOTIFY_ONLY
+
+            if finding.id not in active_finding_ids and effective_outcome in {
                 DecisionOutcome.NEEDS_APPROVAL,
                 DecisionOutcome.AUTO_REMEDIATE,
             }:
                 idem_key = f"remediate:{finding.id}:{finding.last_scan_id or uuid.uuid4()}"
-                is_auto = decision.outcome == DecisionOutcome.AUTO_REMEDIATE
+                is_auto = effective_outcome == DecisionOutcome.AUTO_REMEDIATE
                 job = RemediationJob(
                     org_id=account.org_id,
                     aws_account_id=account.id,

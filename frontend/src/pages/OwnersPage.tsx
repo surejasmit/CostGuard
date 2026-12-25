@@ -10,6 +10,7 @@ import { Button } from "../components/ui/Button";
 import { useWorkspaceAccount } from "../context/WorkspaceAccountContext";
 import { useAuth } from "../context/AuthContext";
 import { usePreferences } from "../context/PreferencesContext";
+import { hasEntitlement, useBilling } from "../hooks/useBilling";
 import { apiRequest, makeIdempotencyKey } from "../lib/api";
 import { queryKeys } from "../lib/queryClient";
 import type {
@@ -29,6 +30,8 @@ const OwnerCharts = lazy(() =>
 export function OwnersPage() {
   const { user } = useAuth();
   const canAct = user?.role === "owner" || user?.role === "admin";
+  const { data: billing } = useBilling();
+  const digestAllowed = hasEntitlement(billing, "weekly_digests");
   const { accounts: globalAccounts, selectedAccountId } = useWorkspaceAccount();
   const { density } = usePreferences();
   const qc = useQueryClient();
@@ -427,12 +430,21 @@ export function OwnersPage() {
                           type="button"
                           variant="secondary"
                           size="sm"
+                          disabled={!digestAllowed}
                           loading={digestMutation.isPending}
                           onClick={() => digestMutation.mutate()}
                         >
                           <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                          Send digest now
+                          {digestAllowed ? "Send digest now" : "Send digest (Team plan)"}
                         </Button>
+                        {!digestAllowed && (
+                          <Link
+                            to="/billing?plan=team"
+                            className="text-xs font-medium text-primary hover:underline"
+                          >
+                            Upgrade
+                          </Link>
+                        )}
                       </div>
                     </div>
 

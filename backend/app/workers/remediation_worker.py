@@ -10,8 +10,9 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.logging import configure_logging
 from app.db.session import SessionLocal
-from app.models.remediation_job import RemediationJob
+from app.models.remediation_job import RemediationJob, RemediationStatus
 from app.services.aws_sts import AwsStsService
+from app.services.entitlements import Feature, has_feature
 from app.services.kms import KmsEncryptionService
 from app.services.remediation_runner import RemediationRunnerService
 from app.services.sqs_queue import SqsQueueService
@@ -43,6 +44,12 @@ class RemediationWorker:
         if not job:
             logger.warning("RemediationJob %s not found; skipping", job_id)
             return None
+        required = Feature.AUTO_MODE if job.approved_by_user_id is None else Feature.APPROVAL_QUEUE
+        if not has_feature(db, job.org_id, required):
+            job.status = RemediationStatus.FAILED
+            job.error_message = "Remediation paused: active Growth or Team subscription required"
+            db.commit()
+            return job
         return self._runner.execute_job(
             db,
             job=job,

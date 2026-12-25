@@ -164,11 +164,20 @@ def test_scan_lifecycle_findings_summary_and_resolution(
 
 def test_findings_rbac_and_tenant_isolation(
     client: TestClient,
+    db_session,
     aws_mocks: dict[str, object],
 ) -> None:
+    import uuid
+
+    from app.models.organization import PlanTier
+    from app.services.entitlements import require_test_org_plan
+
     owner_headers, account_id = _setup_connected_account(
         client, aws_mocks, email="owner@tenant-a.io", org="Tenant A"
     )
+    org_id = uuid.UUID(client.get("/api/v1/auth/me", headers=owner_headers).json()["org_id"])
+    require_test_org_plan(db_session, org_id, PlanTier.TEAM)
+    db_session.commit()
     ec2 = boto3.client("ec2", region_name="us-east-1")
     ec2.allocate_address(Domain="vpc")
 

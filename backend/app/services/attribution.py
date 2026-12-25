@@ -29,6 +29,7 @@ from app.services.audit import record_audit_event
 from app.services.aws_sts import AwsStsService
 from app.services.cloudtrail_attribution import CloudTrailAttributionLookup, _apply_owner_mapping
 from app.services.cost_explorer import CostExplorerReconciliationService
+from app.services.entitlements import Feature, has_feature
 from app.services.kms import KmsEncryptionService
 from app.services.pricing import PricingService
 
@@ -771,7 +772,9 @@ class CostAttributionService:
 
         billed_by_owner: dict[str, Decimal] = {}
         ce_meta: dict[str, Any] = {"status": "disabled"}
-        if settings_row.cost_explorer_enabled:
+        if settings_row.cost_explorer_enabled and has_feature(
+            db, account.org_id, Feature.COST_EXPLORER_RECONCILIATION
+        ):
             billed_by_owner, ce_meta = self._cost_explorer.fetch_monthly_billed_by_owner(
                 scan_ctx,
                 tag_keys=list(settings_row.tag_keys),

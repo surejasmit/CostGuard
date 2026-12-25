@@ -58,6 +58,8 @@ def seed_demo_org(db: Session) -> dict[str, str]:
     if user:
         org = db.get(Organization, user.org_id)
         if org:
+            org.plan = "team"
+            org.subscription_status = "active"
             # Clean existing demo org data so re-running is idempotent
             db.execute(delete(AuditLog).where(AuditLog.org_id == org.id))
             db.execute(delete(NotificationChannel).where(NotificationChannel.org_id == org.id))
@@ -73,7 +75,7 @@ def seed_demo_org(db: Session) -> dict[str, str]:
             db.execute(delete(AWSAccount).where(AWSAccount.org_id == org.id))
             db.flush()
     else:
-        org = Organization(name=DEMO_ORG_NAME)
+        org = Organization(name=DEMO_ORG_NAME, plan="team", subscription_status="active")
         db.add(org)
         db.flush()
         user = User(

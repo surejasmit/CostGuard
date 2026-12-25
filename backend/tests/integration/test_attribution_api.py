@@ -55,11 +55,19 @@ def _register_and_connect(
 
 
 def test_attribution_owners_api_mappings_settings_and_rbac(
-    client: TestClient, aws_mocks: dict[str, object]
+    client: TestClient, db_session, aws_mocks: dict[str, object]
 ) -> None:
+    import uuid
+
+    from app.models.organization import PlanTier
+    from app.services.entitlements import require_test_org_plan
+
     headers, acct_id = _register_and_connect(
         client, aws_mocks, "attr-owner@costguard.io", "Attr API Org"
     )
+    org_id = uuid.UUID(client.get("/api/v1/auth/me", headers=headers).json()["org_id"])
+    require_test_org_plan(db_session, org_id, PlanTier.TEAM)
+    db_session.commit()
 
     # Create tagged resources across owners + one untagged EIP
     ec2 = boto3.client("ec2", region_name="us-east-1")

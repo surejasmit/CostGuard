@@ -362,3 +362,63 @@ export interface AttributionRefreshResponse {
   status: string;
   message_id: string | null;
 }
+
+export type BillingPlanTier = "starter" | "growth" | "team";
+export type BillingCycle = "monthly" | "annual";
+export type BillingCurrency = "INR" | "USD";
+
+export interface BillingPlanCatalogItem {
+  plan: BillingPlanTier;
+  label: string;
+  max_aws_accounts: number | null;
+  monthly_inr: number;
+  annual_inr_per_month: number;
+  annual_inr_total: number;
+  monthly_usd: number;
+  annual_usd_per_month: number;
+  annual_usd_total: number;
+  inr_configured: boolean;
+  usd_configured: boolean;
+}
+
+export interface BillingStatusResponse {
+  org_id: string;
+  effective_plan: BillingPlanTier;
+  stored_plan: BillingPlanTier;
+  plan_label: string;
+  subscription_status: string;
+  billing_cycle: string | null;
+  razorpay_subscription_id: string | null;
+  current_period_end: string | null;
+  accounts_used: number;
+  account_limit: number | null;
+  features: Record<string, boolean>;
+  razorpay_configured: boolean;
+  test_mode_only: boolean;
+  is_owner: boolean;
+  plans: BillingPlanCatalogItem[];
+}
+
+export interface CreateSubscriptionResponse {
+  subscription_id: string;
+  key_id: string;
+  plan: BillingPlanTier;
+  billing_cycle: BillingCycle;
+  currency: BillingCurrency;
+  amount_minor: number;
+  org_name: string;
+  customer_email: string;
+  customer_name: string;
+  description: string;
+}
+
+export interface VerifyPaymentResponse {
+  status: string;
+  message: string;
+}
+
+export interface CancelSubscriptionResponse {
+  status: string;
+  current_period_end: string | null;
+  message: string;
+}

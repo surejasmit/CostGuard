@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.models.notification_channel import NotificationChannel, NotificationChannelType
 from app.services.audit import record_audit_event
+from app.services.entitlements import Feature, has_feature
 from app.services.kms import KmsEncryptionService, _build_boto_session
 
 logger = logging.getLogger(__name__)
@@ -155,8 +156,11 @@ class NotificationService:
                 )
             )
         )
+        allow_slack = has_feature(db, org_id, Feature.SLACK_ALERTS)
         sent = 0
         for ch in channels:
+            if ch.channel_type == NotificationChannelType.SLACK and not allow_slack:
+                continue
             if not self._matches_subscription(ch, event_kind):
                 continue
             try:

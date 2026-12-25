@@ -1,0 +1,603 @@
+import hashlib
+import hmac
+import json
+import uuid
+from datetime import UTC, datetime, timedelta
+from unittest.mock import MagicMock
+
+import boto3
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from app.api.v1.billing import get_razorpay_client
+from app.core.config import get_settings
+from app.main import app
+from app.models.aws_account import AccountStatus, AWSAccount
+from app.models.finding import Finding, RiskLevel
+from app.models.organization import Organization, PlanTier
+from app.models.remediation_job import RemediationJob, RemediationStatus
+from app.models.scan_job import ScanJob, ScanStatus, ScanTrigger
+from app.models.scan_schedule import ScheduleCadence, ScanSchedule
+from app.services.entitlements import Feature, count_connected_aws_accounts, has_feature
+from app.services.scheduler import SchedulerService
+from app.workers.remediation_worker import RemediationWorker
+from app.workers.scan_worker import ScanWorker
+
+_TEST_KEY_ID = "rzp_test_unit_key_123"
+_TEST_KEY_SECRET = "rzp_test_secret_456"
+_TEST_WEBHOOK_SECRET = "whsec_test_secret_789"
+_PLAN_GROWTH_INR_M = "plan_growth_inr_monthly_1"
+_PLAN_TEAM_INR_M = "plan_team_inr_monthly_1"
+_PLAN_GROWTH_USD_M = "plan_growth_usd_monthly_1"
+
+
+def _configure_razorpay_settings(monkeypatch) -> None:
+    settings = get_settings()
+    monkeypatch.setattr(settings, "RAZORPAY_KEY_ID", _TEST_KEY_ID)
+    monkeypatch.setattr(settings, "RAZORPAY_KEY_SECRET", _TEST_KEY_SECRET)
+    monkeypatch.setattr(settings, "RAZORPAY_WEBHOOK_SECRET", _TEST_WEBHOOK_SECRET)
+    monkeypatch.setattr(settings, "RAZORPAY_TEST_MODE_ONLY", True)
+    monkeypatch.setattr(settings, "RAZORPAY_PLAN_ID_GROWTH_MONTHLY_INR", _PLAN_GROWTH_INR_M)
+    monkeypatch.setattr(settings, "RAZORPAY_PLAN_ID_TEAM_MONTHLY_INR", _PLAN_TEAM_INR_M)
+    monkeypatch.setattr(settings, "RAZORPAY_PLAN_ID_GROWTH_MONTHLY_USD", _PLAN_GROWTH_USD_M)
+
+
+def _register_owner(client: TestClient, email: str, org_name: str) -> tuple[dict[str, str], uuid.UUID]:
+    reg = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": email,
+            "password": "StrongPassword123!",
+            "full_name": "Billing Owner",
+            "organization_name": org_name,
+        },
+    )
+    assert reg.status_code == 201, reg.text
+    headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
+    me = client.get("/api/v1/auth/me", headers=headers)
+    assert me.status_code == 200
+    return headers, uuid.UUID(me.json()["org_id"])
+
+
+def _sign_webhook(payload: dict) -> tuple[bytes, str]:
+    raw = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+    sig = hmac.new(_TEST_WEBHOOK_SECRET.encode("utf-8"), raw, hashlib.sha256).hexdigest()
+    return raw, sig
+
+
+def _sign_checkout(payment_id: str, subscription_id: str) -> str:
+    msg = f"{payment_id}|{subscription_id}".encode("utf-8")
+    return hmac.new(_TEST_KEY_SECRET.encode("utf-8"), msg, hashlib.sha256).hexdigest()
+
+
+def _create_iam_role(iam, name: str, external_id: str) -> str:
+    return iam.create_role(
+        RoleName=name,
+        AssumeRolePolicyDocument=json.dumps(
+            {
+                "Version": "2012-10-17",
+                "Statement": [
+                    {
+                        "Effect": "Allow",
+                        "Principal": {"AWS": "arn:aws:iam::123456789012:root"},
+                        "Action": "sts:AssumeRole",
+                        "Condition": {"StringEquals": {"sts:ExternalId": external_id}},
+                    }
+                ],
+            }
+        ),
+    )["Role"]["Arn"]
+
+
+def _connect_aws_account(
+    client: TestClient,
+    aws_mocks: dict[str, object],
+    headers: dict[str, str],
+    name: str,
+) -> dict:
+    init = client.post(
+        "/api/v1/accounts/onboarding",
+        headers=headers,
+        json={"name": name, "enable_remediation": True},
+    )
+    if init.status_code != 201:
+        return {"status_code": init.status_code, "detail": init.json().get("detail")}
+    account_id = init.json()["account_id"]
+    ext_id = init.json()["external_id"]
+    scan_arn = _create_iam_role(aws_mocks["iam"], f"Scan-{account_id[:8]}", ext_id)
+    rem_arn = _create_iam_role(aws_mocks["iam"], f"Rem-{account_id[:8]}", ext_id)
+    conn = client.post(
+        f"/api/v1/accounts/{account_id}/connect",
+        headers=headers,
+        json={"role_arn": scan_arn, "remediation_role_arn": rem_arn},
+    )
+    return {"status_code": conn.status_code, "account_id": account_id, "body": conn.json()}
+
+
+def test_unpaid_user_stays_on_starter_even_after_checkout_verify(
+    client: TestClient,
+    db_session: Session,
+    monkeypatch,
+) -> None:
+    _configure_razorpay_settings(monkeypatch)
+    fake_rzp = MagicMock()
+    fake_rzp.create_subscription.return_value = {"id": "sub_unpaid_001"}
+    app.dependency_overrides[get_razorpay_client] = lambda: fake_rzp
+
+    headers, org_id = _register_owner(client, "unpaid@cg.io", "Starter Only Org")
+
+    billing = client.get("/api/v1/billing", headers=headers)
+    assert billing.status_code == 200
+    assert billing.json()["effective_plan"] == "starter"
+    assert billing.json()["subscription_status"] == "free"
+    assert billing.json()["account_limit"] == 1
+
+    # Creating a subscription must NOT unlock Growth
+    sub_resp = client.post(
+        "/api/v1/billing/subscriptions",
+        headers=headers,
+        json={"plan": "growth", "billing_cycle": "monthly", "currency": "INR"},
+    )
+    assert sub_resp.status_code == 201, sub_resp.text
+    assert sub_resp.json()["subscription_id"] == "sub_unpaid_001"
+    assert sub_resp.json()["key_id"] == _TEST_KEY_ID
+
+    # Closing checkout or verifying signature only returns processing; org stays Starter
+    verify_resp = client.post(
+        "/api/v1/billing/verify",
+        headers=headers,
+        json={
+            "razorpay_payment_id": "pay_001",
+            "razorpay_subscription_id": "sub_unpaid_001",
+            "razorpay_signature": _sign_checkout("pay_001", "sub_unpaid_001"),
+        },
+    )
+    assert verify_resp.status_code == 200
+    assert verify_resp.json()["status"] == "processing"
+
+    org = db_session.get(Organization, org_id)
+    assert org is not None
+    db_session.refresh(org)
+    assert org.plan == "starter"
+    assert org.subscription_status == "created"
+
+    # Premium endpoints still blocked with HTTP 402
+    assert (
+        client.put(
+            "/api/v1/policies/delete_volume",
+            headers=headers,
+            json={"mode": "auto"},
+        ).status_code
+        == 402
+    )
+    assert (
+        client.post(
+            "/api/v1/notifications",
+            headers=headers,
+            json={
+                "name": "Blocked Slack",
+                "channel_type": "slack",
+                "target": "https://hooks.slack.com/services/T00/B00/XXX",
+            },
+        ).status_code
+        == 402
+    )
+
+
+def test_webhook_signature_idempotency_out_of_order_and_upgrade_cancels_old_sub(
+    client: TestClient,
+    db_session: Session,
+    monkeypatch,
+) -> None:
+    _configure_razorpay_settings(monkeypatch)
+    fake_rzp = MagicMock()
+    fake_rzp.create_subscription.side_effect = [
+        {"id": "sub_growth_001"},
+        {"id": "sub_team_002"},
+    ]
+    app.dependency_overrides[get_razorpay_client] = lambda: fake_rzp
+
+    headers, org_id = _register_owner(client, "upgrade@cg.io", "Upgrade Org")
+
+    # 1. Create Growth subscription
+    sub1 = client.post(
+        "/api/v1/billing/subscriptions",
+        headers=headers,
+        json={"plan": "growth", "billing_cycle": "monthly", "currency": "USD"},
+    )
+    assert sub1.status_code == 201
+    assert sub1.json()["currency"] == "USD"
+    assert sub1.json()["amount_minor"] == 4900
+
+    # 2. Bad webhook signature is rejected (400), CSRF & auth not required
+    bad_raw = json.dumps({"event": "subscription.charged"}).encode("utf-8")
+    bad_resp = client.post(
+        "/api/v1/billing/webhook",
+        content=bad_raw,
+        headers={"X-Razorpay-Signature": "bad_sig", "Content-Type": "application/json"},
+    )
+    assert bad_resp.status_code == 400
+
+    # 3. Valid subscription.charged webhook unlocks Growth from server's plan_id mapping
+    t1 = int((datetime.now(UTC) - timedelta(minutes=10)).timestamp())
+    period_end_ts = int((datetime.now(UTC) + timedelta(days=30)).timestamp())
+    charged_payload = {
+        "event": "subscription.charged",
+        "created_at": t1,
+        "payload": {
+            "subscription": {
+                "entity": {
+                    "id": "sub_growth_001",
+                    "plan_id": _PLAN_GROWTH_USD_M,
+                    "current_end": period_end_ts,
+                    "notes": {"org_id": str(org_id)},
+                }
+            },
+            "payment": {"entity": {"id": "pay_growth_1"}},
+        },
+    }
+    raw1, sig1 = _sign_webhook(charged_payload)
+    wh1 = client.post(
+        "/api/v1/billing/webhook",
+        content=raw1,
+        headers={
+            "X-Razorpay-Signature": sig1,
+            "X-Razorpay-Event-Id": "evt_growth_1",
+            "Content-Type": "application/json",
+        },
+    )
+    assert wh1.status_code == 200
+    assert wh1.json()["status"] == "processed"
+
+    billing = client.get("/api/v1/billing", headers=headers).json()
+    assert billing["effective_plan"] == "growth"
+    assert billing["subscription_status"] == "active"
+
+    # 4. Duplicate webhook has no extra effect
+    wh_dup = client.post(
+        "/api/v1/billing/webhook",
+        content=raw1,
+        headers={
+            "X-Razorpay-Signature": sig1,
+            "X-Razorpay-Event-Id": "evt_growth_1",
+            "Content-Type": "application/json",
+        },
+    )
+    assert wh_dup.status_code == 200
+    assert wh_dup.json() == {"status": "ignored", "reason": "duplicate"}
+
+    # 5. Out-of-order older webhook event is ignored
+    older_payload = {
+        "event": "subscription.halted",
+        "created_at": t1 - 600,
+        "payload": {
+            "subscription": {"entity": {"id": "sub_growth_001", "notes": {"org_id": str(org_id)}}}
+        },
+    }
+    raw_old, sig_old = _sign_webhook(older_payload)
+    wh_old = client.post(
+        "/api/v1/billing/webhook",
+        content=raw_old,
+        headers={
+            "X-Razorpay-Signature": sig_old,
+            "X-Razorpay-Event-Id": "evt_old_halted",
+            "Content-Type": "application/json",
+        },
+    )
+    assert wh_old.status_code == 200
+    assert wh_old.json() == {"status": "ignored", "reason": "out_of_order"}
+    assert client.get("/api/v1/billing", headers=headers).json()["effective_plan"] == "growth"
+
+    # 6. Upgrade to Team creates pending subscription; webhook cancels prior active subscription
+    sub2 = client.post(
+        "/api/v1/billing/subscriptions",
+        headers=headers,
+        json={"plan": "team", "billing_cycle": "monthly", "currency": "INR"},
+    )
+    assert sub2.status_code == 201
+    assert sub2.json()["subscription_id"] == "sub_team_002"
+
+    team_payload = {
+        "event": "subscription.charged",
+        "created_at": t1 + 120,
+        "payload": {
+            "subscription": {
+                "entity": {
+                    "id": "sub_team_002",
+                    "plan_id": _PLAN_TEAM_INR_M,
+                    "current_end": period_end_ts,
+                    "notes": {"org_id": str(org_id)},
+                }
+            },
+            "payment": {"entity": {"id": "pay_team_2"}},
+        },
+    }
+    raw2, sig2 = _sign_webhook(team_payload)
+    wh2 = client.post(
+        "/api/v1/billing/webhook",
+        content=raw2,
+        headers={
+            "X-Razorpay-Signature": sig2,
+            "X-Razorpay-Event-Id": "evt_team_2",
+            "Content-Type": "application/json",
+        },
+    )
+    assert wh2.status_code == 200
+    assert wh2.json()["status"] == "processed"
+    fake_rzp.cancel_subscription.assert_called_with(
+        subscription_id="sub_growth_001", cancel_at_cycle_end=False
+    )
+
+    billing_team = client.get("/api/v1/billing", headers=headers).json()
+    assert billing_team["effective_plan"] == "team"
+    assert billing_team["razorpay_subscription_id"] == "sub_team_002"
+
+    # 7. Only OWNER can manage billing or buy/cancel plans (Admin blocked -> 403)
+    create_admin = client.post(
+        "/api/v1/users",
+        headers=headers,
+        json={
+            "email": "admin-bill@cg.io",
+            "password": "AdminPassword123!",
+            "full_name": "Org Admin",
+            "role": "admin",
+        },
+    )
+    assert create_admin.status_code == 201
+    admin_token = client.post(
+        "/api/v1/auth/login",
+        json={"email": "admin-bill@cg.io", "password": "AdminPassword123!"},
+    ).json()["access_token"]
+    admin_headers = {"Authorization": f"Bearer {admin_token}"}
+    assert (
+        client.post(
+            "/api/v1/billing/subscriptions",
+            headers=admin_headers,
+            json={"plan": "growth", "billing_cycle": "monthly", "currency": "INR"},
+        ).status_code
+        == 403
+    )
+    assert client.post("/api/v1/billing/cancel", headers=admin_headers).status_code == 403
+
+
+def test_growth_account_limit_allows_10_blocks_11_and_excludes_sample_data(
+    client: TestClient,
+    db_session: Session,
+    aws_mocks: dict[str, object],
+    monkeypatch,
+) -> None:
+    _configure_razorpay_settings(monkeypatch)
+    fake_rzp = MagicMock()
+    fake_rzp.create_subscription.return_value = {"id": "sub_limit_growth"}
+    app.dependency_overrides[get_razorpay_client] = lambda: fake_rzp
+
+    headers, org_id = _register_owner(client, "limit@cg.io", "Limit Org")
+
+    # Seed sample account via API; it must NOT count toward the 10-account Growth limit
+    sample_resp = client.post("/api/v1/accounts/sample-data", headers=headers)
+    assert sample_resp.status_code == 201
+    assert count_connected_aws_accounts(db_session, org_id) == 0
+
+    # Unlock Growth via signed webhook
+    client.post(
+        "/api/v1/billing/subscriptions",
+        headers=headers,
+        json={"plan": "growth", "billing_cycle": "monthly", "currency": "INR"},
+    )
+    payload = {
+        "event": "subscription.charged",
+        "created_at": int(datetime.now(UTC).timestamp()),
+        "payload": {
+            "subscription": {
+                "entity": {
+                    "id": "sub_limit_growth",
+                    "plan_id": _PLAN_GROWTH_INR_M,
+                    "current_end": int((datetime.now(UTC) + timedelta(days=30)).timestamp()),
+                }
+            },
+            "payment": {"entity": {"id": "pay_lim_1"}},
+        },
+    }
+    raw, sig = _sign_webhook(payload)
+    assert (
+        client.post(
+            "/api/v1/billing/webhook",
+            content=raw,
+            headers={
+                "X-Razorpay-Signature": sig,
+                "X-Razorpay-Event-Id": "evt_limit_1",
+                "Content-Type": "application/json",
+            },
+        ).status_code
+        == 200
+    )
+
+    # Connect 10 real AWS accounts -> all 10 succeed (10th allowed)
+    for idx in range(1, 11):
+        res = _connect_aws_account(client, aws_mocks, headers, f"Prod AWS {idx}")
+        assert res["status_code"] == 200, f"Account {idx} failed: {res}"
+
+    assert count_connected_aws_accounts(db_session, org_id) == 10
+
+    # 11th AWS account is blocked cleanly with HTTP 402
+    eleventh = _connect_aws_account(client, aws_mocks, headers, "Prod AWS 11")
+    assert eleventh["status_code"] == 402
+    assert "Upgrade" in str(eleventh["detail"])
+
+
+def test_failed_payment_pauses_premium_cancelled_keeps_until_period_end_and_rollback_stays_open(
+    client: TestClient,
+    db_session: Session,
+    aws_mocks: dict[str, object],
+    monkeypatch,
+) -> None:
+    _configure_razorpay_settings(monkeypatch)
+    fake_rzp = MagicMock()
+    fake_rzp.create_subscription.return_value = {"id": "sub_pause_001"}
+    fake_rzp.cancel_subscription.return_value = {"id": "sub_pause_001", "status": "cancelled"}
+    app.dependency_overrides[get_razorpay_client] = lambda: fake_rzp
+
+    headers, org_id = _register_owner(client, "pause@cg.io", "Pause Org")
+    client.post(
+        "/api/v1/billing/subscriptions",
+        headers=headers,
+        json={"plan": "growth", "billing_cycle": "monthly", "currency": "INR"},
+    )
+    now_ts = int(datetime.now(UTC).timestamp())
+    future_end = now_ts + 86400 * 20
+    raw_ok, sig_ok = _sign_webhook(
+        {
+            "event": "subscription.charged",
+            "created_at": now_ts,
+            "payload": {
+                "subscription": {
+                    "entity": {
+                        "id": "sub_pause_001",
+                        "plan_id": _PLAN_GROWTH_INR_M,
+                        "current_end": future_end,
+                    }
+                },
+                "payment": {"entity": {"id": "pay_pause_1"}},
+            },
+        }
+    )
+    client.post(
+        "/api/v1/billing/webhook",
+        content=raw_ok,
+        headers={
+            "X-Razorpay-Signature": sig_ok,
+            "X-Razorpay-Event-Id": "evt_pause_active",
+            "Content-Type": "application/json",
+        },
+    )
+
+    # Connect AWS account and create an EBS volume + snapshot for rollback test
+    conn = _connect_aws_account(client, aws_mocks, headers, "Rollback AWS")
+    assert conn["status_code"] == 200
+    acct_id = uuid.UUID(conn["account_id"])
+    ec2 = boto3.client("ec2", region_name="us-east-1")
+    vol = ec2.create_volume(AvailabilityZone="us-east-1a", Size=16, VolumeType="gp3")
+    snap = ec2.create_snapshot(VolumeId=vol["VolumeId"], Description="pre-delete")
+
+    finding = Finding(
+        org_id=org_id,
+        aws_account_id=acct_id,
+        resource_id=vol["VolumeId"],
+        region="us-east-1",
+        resource_type="ebs_volume",
+        reason="Unattached volume",
+        estimated_monthly_savings_usd=1.28,
+        risk_level=RiskLevel.LOW,
+        recommended_action="delete_volume",
+    )
+    db_session.add(finding)
+    db_session.flush()
+    rem_job = RemediationJob(
+        org_id=org_id,
+        aws_account_id=acct_id,
+        finding_id=finding.id,
+        action_type="delete_volume",
+        idempotency_key=f"rem-{finding.id}-1",
+        status=RemediationStatus.SUCCEEDED,
+        backup_ref={
+            "snapshot_id": snap["SnapshotId"],
+            "availability_zone": "us-east-1a",
+            "volume_type": "gp3",
+            "size_gb": 16,
+        },
+    )
+    db_session.add(rem_job)
+
+    sched = ScanSchedule(
+        org_id=org_id,
+        aws_account_id=acct_id,
+        cadence=ScheduleCadence.DAILY,
+        hour_utc=2,
+        cron_expression="cron(0 2 * * ? *)",
+        eventbridge_schedule_name=f"cg-sched-{uuid.uuid4().hex[:8]}",
+        next_run_at=datetime.now(UTC) - timedelta(minutes=5),
+        enabled=True,
+    )
+    db_session.add(sched)
+    db_session.commit()
+
+    # Cancel subscription -> keeps premium access until current_period_end
+    cancel_resp = client.post("/api/v1/billing/cancel", headers=headers)
+    assert cancel_resp.status_code == 200
+    assert cancel_resp.json()["status"] == "cancelled"
+    assert has_feature(db_session, org_id, Feature.SCHEDULED_SCANS) is True
+    assert client.get("/api/v1/billing", headers=headers).json()["effective_plan"] == "growth"
+
+    # Failed payment (`subscription.halted`) -> pauses premium features immediately
+    raw_halt, sig_halt = _sign_webhook(
+        {
+            "event": "subscription.halted",
+            "created_at": now_ts + 60,
+            "payload": {"subscription": {"entity": {"id": "sub_pause_001"}}},
+        }
+    )
+    client.post(
+        "/api/v1/billing/webhook",
+        content=raw_halt,
+        headers={
+            "X-Razorpay-Signature": sig_halt,
+            "X-Razorpay-Event-Id": "evt_pause_halt",
+            "Content-Type": "application/json",
+        },
+    )
+    db_session.expire_all()
+    assert has_feature(db_session, org_id, Feature.SCHEDULED_SCANS) is False
+
+    # Existing schedule creation and new remediation requests are blocked with 402
+    assert (
+        client.post(
+            "/api/v1/schedules",
+            headers=headers,
+            json={"aws_account_id": str(acct_id), "cadence": "daily", "hour_utc": 3},
+        ).status_code
+        == 402
+    )
+    assert (
+        client.post(f"/api/v1/remediations/findings/{finding.id}/request", headers=headers).status_code
+        == 402
+    )
+
+    # Background SchedulerService and Workers respect halted/downgraded entitlements
+    sqs_mock = MagicMock()
+    assert SchedulerService().dispatch_due_schedules(db_session, sqs_mock) == []
+    assert sqs_mock.publish_scan_job.call_count == 0
+
+    scan_job = ScanJob(
+        org_id=org_id,
+        aws_account_id=acct_id,
+        trigger=ScanTrigger.SCHEDULED,
+        status=ScanStatus.PENDING,
+    )
+    pending_rem = RemediationJob(
+        org_id=org_id,
+        aws_account_id=acct_id,
+        finding_id=finding.id,
+        action_type="delete_volume",
+        idempotency_key=f"rem-{finding.id}-2",
+        status=RemediationStatus.QUEUED,
+        approved_by_user_id=None,
+    )
+    db_session.add_all([scan_job, pending_rem])
+    db_session.commit()
+
+    scan_worker = ScanWorker(sqs=MagicMock(), runner=MagicMock())
+    res_scan = scan_worker.process_message_body(db_session, {"scan_job_id": str(scan_job.id)})
+    assert res_scan is not None
+    assert res_scan.status == ScanStatus.FAILED
+
+    rem_worker = RemediationWorker(sqs=MagicMock(), runner=MagicMock())
+    res_rem = rem_worker.process_message_body(
+        db_session, {"remediation_job_id": str(pending_rem.id)}
+    )
+    assert res_rem is not None
+    assert res_rem.status == RemediationStatus.FAILED
+
+    # Rollback of an earlier succeeded remediation MUST STILL WORK after downgrade
+    rb_resp = client.post(f"/api/v1/remediations/{rem_job.id}/rollback", headers=headers)
+    assert rb_resp.status_code == 200, rb_resp.text
+    assert rb_resp.json()["status"] == "rolled_back"

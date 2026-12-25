@@ -46,6 +46,7 @@ from app.schemas.attribution import (
 from app.services.attribution import UNATTRIBUTED_OWNER, CostAttributionService
 from app.services.audit import record_audit_event
 from app.services.cache import api_cache, hash_cache_key, invalidate_org_cache
+from app.services.entitlements import Feature, require_feature
 from app.services.owner_digest import OwnerDigestService
 from app.services.sqs_queue import SqsQueueService
 
@@ -154,6 +155,7 @@ def send_owner_weekly_digest(
     db: Session = Depends(get_db),
     digest_service: OwnerDigestService = Depends(get_owner_digest_service),
 ) -> OwnerDigestResponse:
+    require_feature(db, current_user.org_id, Feature.WEEKLY_DIGESTS)
     account = _get_org_account(db, org_id=current_user.org_id, account_id=account_id)
     result = digest_service.send_weekly_digests(
         db,
@@ -432,6 +434,8 @@ def get_attribution_settings(
     service: CostAttributionService = Depends(get_attribution_service),
 ) -> AttributionSettingsResponse:
     account = _get_org_account(db, org_id=current_user.org_id, account_id=account_id)
+    if payload.cost_explorer_enabled:
+        require_feature(db, current_user.org_id, Feature.COST_EXPLORER_RECONCILIATION)
     row = service.get_or_create_settings(db, org_id=account.org_id, account_id=account.id)
     db.commit()
     db.refresh(row)
@@ -448,6 +452,8 @@ def update_attribution_settings(
     service: CostAttributionService = Depends(get_attribution_service),
 ) -> AttributionSettingsResponse:
     account = _get_org_account(db, org_id=current_user.org_id, account_id=account_id)
+    if payload.cost_explorer_enabled:
+        require_feature(db, current_user.org_id, Feature.COST_EXPLORER_RECONCILIATION)
     row = service.get_or_create_settings(db, org_id=account.org_id, account_id=account.id)
     row.tag_keys = [k.strip() for k in payload.tag_keys if k.strip()]
     row.cloudtrail_enabled = payload.cloudtrail_enabled

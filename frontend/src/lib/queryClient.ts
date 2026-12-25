@@ -3,6 +3,7 @@ import { apiRequest } from "./api";
 import type {
   AuditLogEntry,
   AwsAccount,
+  BillingStatusResponse,
   DashboardOverview,
   FindingListResponse,
   NotificationChannel,
@@ -42,6 +43,7 @@ export const queryKeys = {
   attributionSummary: (accountId: string) => ["attribution", accountId, "summary"] as const,
   attributionSettings: (accountId: string) => ["attribution", accountId, "settings"] as const,
   ownerMappings: (accountId: string) => ["attribution", accountId, "mappings"] as const,
+  billing: ["billing"] as const,
 };
 
 export function prefetchRouteData(route: string): void {
@@ -119,6 +121,13 @@ export function prefetchRouteData(route: string): void {
         queryKey: queryKeys.auditLogs(""),
         queryFn: ({ signal }) =>
           apiRequest<{ items: AuditLogEntry[] }>("/audit-logs", { signal }),
+      });
+      break;
+    case "/billing":
+    case "/settings":
+      void queryClient.prefetchQuery({
+        queryKey: queryKeys.billing,
+        queryFn: ({ signal }) => apiRequest<BillingStatusResponse>("/billing", { signal }),
       });
       break;
   }

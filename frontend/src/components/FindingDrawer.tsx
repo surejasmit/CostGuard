@@ -13,9 +13,11 @@ import {
 import { queryKeys } from "../lib/queryClient";
 import type { AwsAccount, DryRunResponse, Finding, RemediationJob } from "../types/api";
 import { CopyButton, RelativeTime } from "./DeveloperTools";
+import { PlanGateNotice } from "./PlanGateNotice";
 import { SlideOverDrawer } from "./SlideOverDrawer";
 import { ConfirmDialog, StatusPill, riskLevelTone } from "./UiPrimitives";
 import { Button } from "./ui/Button";
+import { hasEntitlement, useBilling } from "../hooks/useBilling";
 
 export function FindingDrawer({
   finding,
@@ -26,6 +28,8 @@ export function FindingDrawer({
 }) {
   const { user } = useAuth();
   const canAct = user?.role === "owner" || user?.role === "admin";
+  const { data: billing } = useBilling();
+  const approvalAllowed = hasEntitlement(billing, "approval_queue");
   const qc = useQueryClient();
   const [confirmMode, setConfirmMode] = useState<"approve_new" | "approve_job" | "rollback" | null>(
     null,
@@ -204,27 +208,35 @@ export function FindingDrawer({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   {pendingJob ? (
-                    <>
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        icon={<Check className="h-3.5 w-3.5" aria-hidden="true" />}
-                        onClick={() => setConfirmMode("approve_job")}
-                      >
-                        Approve &amp; fix ({savingsStr})
-                      </Button>
-                      <Button
-                        variant="danger"
-                        size="sm"
-                        loading={jobActionMutation.isPending}
-                        icon={<X className="h-3.5 w-3.5" aria-hidden="true" />}
-                        onClick={() =>
-                          jobActionMutation.mutate({ jobId: pendingJob.id, action: "reject" })
-                        }
-                      >
-                        Reject
-                      </Button>
-                    </>
+                    approvalAllowed ? (
+                      <>
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          icon={<Check className="h-3.5 w-3.5" aria-hidden="true" />}
+                          onClick={() => setConfirmMode("approve_job")}
+                        >
+                          Approve &amp; fix ({savingsStr})
+                        </Button>
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          loading={jobActionMutation.isPending}
+                          icon={<X className="h-3.5 w-3.5" aria-hidden="true" />}
+                          onClick={() =>
+                            jobActionMutation.mutate({ jobId: pendingJob.id, action: "reject" })
+                          }
+                        >
+                          Reject
+                        </Button>
+                      </>
+                    ) : (
+                      <PlanGateNotice
+                        compact
+                        requiredPlan="Growth"
+                        featureName="Remediation approval"
+                      />
+                    )
                   ) : succeededJob ? (
                     <Button
                       variant="secondary"
@@ -235,7 +247,13 @@ export function FindingDrawer({
                       Undo fix (Rollback)
                     </Button>
                   ) : finding.status === "open" && supported ? (
-                    hasRemRole ? (
+                    !approvalAllowed ? (
+                      <PlanGateNotice
+                        compact
+                        requiredPlan="Growth"
+                        featureName="One-click remediation approvals"
+                      />
+                    ) : hasRemRole ? (
                       <Button
                         variant="primary"
                         size="sm"

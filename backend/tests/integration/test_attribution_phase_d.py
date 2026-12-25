@@ -37,8 +37,14 @@ def test_phase_d_4_user_e2e_reconciliation_digest_and_owner_policy(
             "organization_name": "Phase D Org",
         },
     )
+    from app.models.organization import PlanTier
+    from app.services.entitlements import require_test_org_plan
+
     assert reg.status_code == 201
     headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
+    org_id = uuid.UUID(client.get("/api/v1/auth/me", headers=headers).json()["org_id"])
+    require_test_org_plan(db_session, org_id, PlanTier.TEAM)
+    db_session.commit()
     init = client.post(
         "/api/v1/accounts/onboarding",
         headers=headers,

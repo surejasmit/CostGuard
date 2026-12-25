@@ -14,6 +14,7 @@ from app.models.aws_account import AccountStatus, AWSAccount
 from app.models.scan_job import ScanJob, ScanStatus, ScanTrigger
 from app.models.scan_schedule import ScanSchedule, ScheduleCadence
 from app.services.audit import record_audit_event
+from app.services.entitlements import Feature, has_feature
 from app.services.kms import _build_boto_kwargs
 from app.services.sqs_queue import SqsQueueService
 
@@ -151,6 +152,9 @@ class SchedulerService:
         pending_sqs_messages: list[tuple[uuid.UUID, uuid.UUID, uuid.UUID, list[str] | None]] = []
 
         for sched in due:
+            if not has_feature(db, sched.org_id, Feature.SCHEDULED_SCANS):
+                logger.info("Skipping scheduled scan %s (org lacks Growth/Team entitlement)", sched.id)
+                continue
             account = db.get(AWSAccount, sched.aws_account_id)
             if not account or account.status == AccountStatus.PENDING:
                 continue
@@ -199,7 +203,9 @@ class SchedulerService:
 
                 digest_svc = OwnerDigestService(notifications=self._notifications)
                 for sched in due:
-                    if sched.cadence == ScheduleCadence.WEEKLY:
+                    if sched.cadence == ScheduleCadence.WEEKLY and has_feature(
+                        db, sched.org_id, Feature.WEEKLY_DIGESTS
+                    ):
                         acct = db.get(AWSAccount, sched.aws_account_id)
                         if acct and acct.status != AccountStatus.PENDING:
                             try:

@@ -133,6 +133,20 @@ class Settings(BaseSettings):
     RATE_LIMIT_AUTH: str = "20/minute"
     RATE_LIMIT_DEFAULT: str = "120/minute"
 
+    # Razorpay Subscriptions (test mode enforced by default; secrets strictly via env vars)
+    RAZORPAY_KEY_ID: str | None = None
+    RAZORPAY_KEY_SECRET: str | None = None
+    RAZORPAY_WEBHOOK_SECRET: str | None = None
+    RAZORPAY_TEST_MODE_ONLY: bool = True
+    RAZORPAY_PLAN_ID_GROWTH_MONTHLY_INR: str | None = None
+    RAZORPAY_PLAN_ID_GROWTH_ANNUAL_INR: str | None = None
+    RAZORPAY_PLAN_ID_TEAM_MONTHLY_INR: str | None = None
+    RAZORPAY_PLAN_ID_TEAM_ANNUAL_INR: str | None = None
+    RAZORPAY_PLAN_ID_GROWTH_MONTHLY_USD: str | None = None
+    RAZORPAY_PLAN_ID_GROWTH_ANNUAL_USD: str | None = None
+    RAZORPAY_PLAN_ID_TEAM_MONTHLY_USD: str | None = None
+    RAZORPAY_PLAN_ID_TEAM_ANNUAL_USD: str | None = None
+
     @field_validator("CORS_ORIGINS", mode="before")
     @classmethod
     def parse_cors_origins(cls, v: Any) -> list[str]:

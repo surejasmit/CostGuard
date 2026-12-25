@@ -15,6 +15,7 @@ from app.schemas.schedules import (
     UpsertScheduleRequest,
 )
 from app.services.audit import record_audit_event
+from app.services.entitlements import Feature, require_feature
 from app.services.scheduler import (
     SchedulerService,
     build_eventbridge_cron,
@@ -32,6 +33,7 @@ def upsert_schedule(
     db: Session = Depends(get_db),
     scheduler: SchedulerService = Depends(get_scheduler_service),
 ) -> ScanSchedule:
+    require_feature(db, current_user.org_id, Feature.SCHEDULED_SCANS)
     account = db.scalar(
         select(AWSAccount).where(
             AWSAccount.id == payload.aws_account_id,
@@ -119,6 +121,7 @@ def update_schedule(
     db: Session = Depends(get_db),
     scheduler: SchedulerService = Depends(get_scheduler_service),
 ) -> ScanSchedule:
+    require_feature(db, current_user.org_id, Feature.SCHEDULED_SCANS)
     schedule = db.scalar(
         select(ScanSchedule).where(
             ScanSchedule.id == schedule_id,

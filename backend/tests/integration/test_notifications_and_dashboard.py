@@ -12,8 +12,13 @@ from app.services.notifications import NotificationService
 
 def test_notifications_slack_email_and_dashboard_overview(
     client: TestClient,
+    db_session,
     aws_mocks: dict[str, object],
 ) -> None:
+    import uuid
+
+    from app.models.organization import PlanTier
+    from app.services.entitlements import require_test_org_plan
     slack_post = MagicMock()
     slack_resp = MagicMock()
     slack_resp.raise_for_status.return_value = None
@@ -35,6 +40,9 @@ def test_notifications_slack_email_and_dashboard_overview(
     )
     assert reg.status_code == 201
     headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
+    org_id = uuid.UUID(client.get("/api/v1/auth/me", headers=headers).json()["org_id"])
+    require_test_org_plan(db_session, org_id, PlanTier.GROWTH)
+    db_session.commit()
 
     # Create Slack & Email notification channels
     slack_ch = client.post(

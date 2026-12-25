@@ -3,10 +3,12 @@ import { Bell, CalendarClock, Plus, Send, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { RelativeTime } from "../components/DeveloperTools";
+import { PlanGateNotice } from "../components/PlanGateNotice";
 import { SettingsShell } from "../components/SettingsShell";
 import { ConfirmDialog, EmptyState, NoticeBanner, StatusPill } from "../components/UiPrimitives";
 import { Button } from "../components/ui/Button";
 import { useAuth } from "../context/AuthContext";
+import { hasEntitlement, useBilling } from "../hooks/useBilling";
 import { apiRequest } from "../lib/api";
 import { queryKeys } from "../lib/queryClient";
 import type { AwsAccount, NotificationChannel, ScanSchedule } from "../types/api";
@@ -50,6 +52,9 @@ export function NotificationsPage() {
   const channels = channelsQuery.data ?? [];
   const schedules = schedulesQuery.data ?? [];
   const accounts = accountsQuery.data ?? [];
+  const { data: billing } = useBilling();
+  const slackAllowed = hasEntitlement(billing, "slack_alerts");
+  const schedulesAllowed = hasEntitlement(billing, "scheduled_scans");
 
   useEffect(() => {
     if (!schedAcct && accounts.length > 0) setSchedAcct(accounts[0].id);
@@ -181,10 +186,25 @@ export function NotificationsPage() {
               onChange={(e) => setChTarget(e.target.value)}
               className="cg-input px-2.5 py-1.5 text-sm"
             />
-            <Button type="submit" variant="primary" size="sm" loading={addChannelMutation.isPending}>
+            <Button
+              type="submit"
+              variant="primary"
+              size="sm"
+              disabled={chType === "slack" && !slackAllowed}
+              loading={addChannelMutation.isPending}
+            >
               Save channel
             </Button>
           </form>
+        )}
+
+        {!slackAllowed && (
+          <PlanGateNotice
+            compact
+            requiredPlan="Growth"
+            featureName="Slack webhook alerts"
+            description="Email (SES) alerts remain available on Starter."
+          />
         )}
 
         {channels.length === 0 ? (
@@ -242,7 +262,7 @@ export function NotificationsPage() {
             <CalendarClock className="h-4 w-4 text-primary" aria-hidden="true" />
             <h2 className="text-sm font-semibold text-foreground">Scheduled scans</h2>
           </div>
-          {canEdit && accounts.length > 0 && (
+          {canEdit && accounts.length > 0 && schedulesAllowed && (
             <Button
               type="button"
               variant="secondary"
@@ -254,6 +274,15 @@ export function NotificationsPage() {
             </Button>
           )}
         </div>
+
+        {!schedulesAllowed && (
+          <PlanGateNotice
+            compact
+            requiredPlan="Growth"
+            featureName="Scheduled EventBridge scans"
+            description="Manual scans remain available on Starter."
+          />
+        )}
 
         {canEdit && showAddSchedule && (
           <form

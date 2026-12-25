@@ -146,7 +146,13 @@ def test_schedules_crud_and_due_dispatch(
         app.dependency_overrides[get_sqs_service] = lambda: sqs_service
         app.dependency_overrides[get_scheduler_service] = lambda: sched_service
 
+        from app.models.organization import PlanTier
+        from app.services.entitlements import require_test_org_plan
+
         headers, account_id = _setup_account(client, aws_mocks, "sched@org.io")
+        org_id = uuid.UUID(client.get("/api/v1/auth/me", headers=headers).json()["org_id"])
+        require_test_org_plan(db_session, org_id, PlanTier.GROWTH)
+        db_session.commit()
 
         create_resp = client.post(
             "/api/v1/schedules",

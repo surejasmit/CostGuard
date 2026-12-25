@@ -13,6 +13,7 @@ from app.db.session import SessionLocal
 from app.models.aws_account import AccountStatus, AWSAccount
 from app.models.scan_job import ScanJob, ScanStatus, ScanTrigger
 from app.services.aws_sts import AwsStsService
+from app.services.entitlements import Feature, has_feature
 from app.services.kms import KmsEncryptionService
 from app.services.notifications import NotificationService
 from app.services.pricing import PricingService
@@ -59,6 +60,13 @@ class ScanWorker:
             if not account:
                 logger.warning("AWSAccount %s missing for ScanJob %s", job.aws_account_id, job.id)
                 return None
+            if job.trigger == ScanTrigger.SCHEDULED and not has_feature(
+                db, account.org_id, Feature.SCHEDULED_SCANS
+            ):
+                job.status = ScanStatus.FAILED
+                job.error_message = "Scheduled scans paused: Growth or Team plan required"
+                db.commit()
+                return job
             return self._runner.execute_job(
                 db,
                 job=job,
@@ -72,6 +80,9 @@ class ScanWorker:
             account = db.get(AWSAccount, uuid.UUID(body["aws_account_id"]))
             if not account or account.status == AccountStatus.PENDING:
                 logger.warning("Scheduled account %s not connected", body["aws_account_id"])
+                return None
+            if not has_feature(db, account.org_id, Feature.SCHEDULED_SCANS):
+                logger.info("Scheduled scan skipped for account %s: plan inactive", account.id)
                 return None
             return self._runner.run_scan(
                 db,
