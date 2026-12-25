@@ -23,6 +23,7 @@ import { useWorkspaceAccount } from "../context/WorkspaceAccountContext";
 import { prefetchRouteData } from "../lib/queryClient";
 import { BrandLogo, BrandMark } from "./BrandLogo";
 import { CommandPalette } from "./CommandPalette";
+import { ThemeToggle } from "./ui/theme-toggle";
 import { RouteTransition } from "./MotionPrimitives";
 import { useDialogBehavior } from "./UiPrimitives";
 
@@ -282,16 +283,16 @@ export function Layout() {
           aria-label="Workspace header"
           className="h-[56px] border-b border-border bg-card px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3 text-xs"
         >
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
             {accounts.length > 0 && (
-              <label className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+              <label className="inline-flex items-center gap-1.5 text-xs text-muted-foreground min-w-0 max-w-full">
                 <Building2 className="h-3.5 w-3.5 text-muted-foreground shrink-0" aria-hidden="true" />
                 <span className="sr-only">Workspace AWS account</span>
                 <select
                   aria-label="Workspace AWS account"
                   value={selectedAccountId}
                   onChange={(e) => setSelectedAccountId(e.target.value)}
-                  className="cg-input min-h-[36px] max-w-[240px] px-2.5 py-1 text-xs font-medium text-foreground"
+                  className="cg-input min-h-[36px] w-full min-w-0 max-w-[175px] sm:max-w-[240px] truncate px-2.5 py-1 text-xs font-medium text-foreground"
                 >
                   <option value="">All AWS accounts ({accounts.length})</option>
                   {accounts.map((acct) => (
@@ -317,6 +318,8 @@ export function Layout() {
                 Ctrl K
               </kbd>
             </button>
+
+            <ThemeToggle className="shrink-0" />
 
             <div className="relative" ref={userMenuRef}>
               <button

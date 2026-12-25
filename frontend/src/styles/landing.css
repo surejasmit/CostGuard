@@ -4,7 +4,7 @@
    ============================================================================ */
 
 .cg-landing-page {
-  color-scheme: dark;
+  color-scheme: inherit;
   background-color: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
@@ -72,6 +72,14 @@
 
 .parallax__layer--far {
   z-index: 1;
+}
+
+:root[data-theme="light"] .parallax__layer--far {
+  opacity: 0.32;
+}
+
+:root[data-theme="light"] .parallax__layer-img {
+  filter: brightness(1.35) saturate(0.65);
 }
 
 .parallax__layer--mid {

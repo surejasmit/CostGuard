@@ -39,7 +39,7 @@ export function ProductScreenshot({
   className?: string;
 }) {
   return (
-    <figure className={`rounded-[var(--radius)] border border-border bg-card overflow-hidden ${className}`}>
+    <figure className={`cg-screenshot-frame rounded-[var(--radius)] border border-border bg-card overflow-hidden ${className}`}>
       <div className="flex items-center justify-between gap-3 border-b border-border bg-background px-3.5 py-2 text-[11px] text-muted-foreground">
         <div className="flex items-center gap-1.5" aria-hidden="true">
           <span className="h-2 w-2 rounded-full bg-border" />

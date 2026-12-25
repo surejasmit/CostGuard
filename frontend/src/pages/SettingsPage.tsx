@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { SettingsShell } from "../components/SettingsShell";
 import { StatusPill } from "../components/UiPrimitives";
+import { ThemeToggle } from "../components/ui/theme-toggle";
 import { useAuth } from "../context/AuthContext";
 import { usePreferences } from "../context/PreferencesContext";
 import { useBilling } from "../hooks/useBilling";
@@ -48,6 +49,16 @@ export function SettingsPage() {
 
         <div className="space-y-4 text-sm">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <div className="font-medium text-foreground">Appearance theme</div>
+              <div className="text-xs text-muted-foreground">
+                Switch between Dark Obsidian and Light Mint Signal surfaces.
+              </div>
+            </div>
+            <ThemeToggle />
+          </div>
+
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between pt-3 border-t border-border">
             <div>
               <div className="font-medium text-foreground">Table row density</div>
               <div className="text-xs text-muted-foreground">

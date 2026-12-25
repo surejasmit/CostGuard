@@ -2,6 +2,7 @@ import { CheckCircle2, Lock, ShieldCheck } from "lucide-react";
 import type { ReactNode } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { BrandLogo } from "./BrandLogo";
+import { ThemeToggle } from "./ui/theme-toggle";
 
 export function AuthShell({
   title,
@@ -22,10 +23,11 @@ export function AuthShell({
         <NavLink to="/" className="inline-flex items-center" aria-label="CostGuard home">
           <BrandLogo size={30} />
         </NavLink>
-        <nav aria-label="Authentication navigation" className="inline-flex items-center gap-2">
+        <nav aria-label="Authentication navigation" className="inline-flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <ThemeToggle className="shrink-0" />
           <NavLink
             to="/signin"
-            className={`inline-flex items-center min-h-[38px] px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium transition-colors ${
+            className={`inline-flex items-center min-h-[38px] px-3 sm:px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium transition-colors whitespace-nowrap ${
               isSignIn
                 ? "bg-accent text-accent-foreground border border-primary/40 font-semibold"
                 : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -35,7 +37,7 @@ export function AuthShell({
           </NavLink>
           <NavLink
             to="/signup"
-            className={`inline-flex items-center min-h-[38px] px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition-colors ${
+            className={`inline-flex items-center min-h-[38px] px-3 sm:px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap ${
               isSignUp
                 ? "bg-primary text-primary-foreground"
                 : "border border-input bg-card text-foreground hover:bg-accent hover:text-accent-foreground"

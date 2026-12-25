@@ -5,6 +5,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#000000" />
+    <script>
+      (function () {
+        var theme = "dark";
+        try {
+          var stored = window.localStorage.getItem("cg_theme_v1");
+          if (stored === "light" || stored === "dark") theme = stored;
+        } catch (e) {}
+        var root = document.documentElement;
+        root.dataset.theme = theme;
+        root.style.colorScheme = theme;
+        var cs = document.querySelector('meta[name="color-scheme"]');
+        if (cs) cs.setAttribute("content", theme);
+        var tc = document.querySelector('meta[name="theme-color"]');
+        if (tc) tc.setAttribute("content", theme === "light" ? "#f7f8f7" : "#000000");
+      })();
+    </script>
     <title>CostGuard: AWS Waste Detection and Guarded Remediation</title>
     <meta
       name="description"

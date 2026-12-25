@@ -1,8 +1,16 @@
+import { useTheme } from "../context/ThemeContext";
+
 export function CrossAccountFlowDiagram() {
+  const { theme } = useTheme();
+  const src =
+    theme === "light"
+      ? "/diagrams/cross-account-sts-flow-light.svg"
+      : "/diagrams/cross-account-sts-flow.svg";
+
   return (
     <figure className="rounded-[var(--radius)] border border-border bg-card overflow-hidden">
       <img
-        src="/diagrams/cross-account-sts-flow.svg"
+        src={src}
         alt="Cross-account AWS STS AssumeRole flow using ExternalId and read-only CostGuardScanRole"
         width={960}
         height={360}
@@ -21,10 +29,16 @@ export function CrossAccountFlowDiagram() {
 }
 
 export function SystemArchitectureDiagram() {
+  const { theme } = useTheme();
+  const src =
+    theme === "light"
+      ? "/diagrams/system-architecture-light.svg"
+      : "/diagrams/system-architecture.svg";
+
   return (
     <figure className="rounded-[var(--radius)] border border-border bg-card overflow-hidden">
       <img
-        src="/diagrams/system-architecture.svg"
+        src={src}
         alt="CostGuard platform architecture showing FastAPI, PostgreSQL, KMS, EventBridge, SQS workers, and customer AWS accounts"
         width={960}
         height={400}

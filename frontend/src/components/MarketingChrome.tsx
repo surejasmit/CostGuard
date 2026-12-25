@@ -2,6 +2,7 @@ import { Menu, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link, NavLink } from "react-router-dom";
 import { BrandLogo } from "./BrandLogo";
+import { ThemeToggle } from "./ui/theme-toggle";
 
 const HEADER_LINKS = [
   { to: "/how-it-works", label: "How it works" },
@@ -46,6 +47,7 @@ export function MarketingHeader() {
         </nav>
 
         <div className="hidden lg:flex items-center gap-2 whitespace-nowrap shrink-0">
+          <ThemeToggle className="mr-1 shrink-0" />
           <Link
             to="/signin"
             className="inline-flex items-center min-h-[36px] px-3.5 rounded-full text-[13px] font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors whitespace-nowrap"
@@ -60,16 +62,19 @@ export function MarketingHeader() {
           </Link>
         </div>
 
-        <button
-          type="button"
-          className="lg:hidden inline-flex items-center justify-center h-10 w-10 rounded-full border border-input text-foreground hover:bg-muted cursor-pointer"
-          aria-expanded={mobileOpen}
-          aria-controls="marketing-mobile-nav"
-          aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
-          onClick={() => setMobileOpen((v) => !v)}
-        >
-          {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
-        </button>
+        <div className="flex lg:hidden items-center gap-2 shrink-0">
+          <ThemeToggle />
+          <button
+            type="button"
+            className="inline-flex items-center justify-center h-10 w-10 rounded-full border border-input text-foreground hover:bg-muted cursor-pointer"
+            aria-expanded={mobileOpen}
+            aria-controls="marketing-mobile-nav"
+            aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
+            onClick={() => setMobileOpen((v) => !v)}
+          >
+            {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+          </button>
+        </div>
       </div>
 
       {mobileOpen && (

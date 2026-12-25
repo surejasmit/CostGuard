@@ -7,6 +7,7 @@ import { Layout } from "./components/Layout";
 import { TableSkeleton } from "./components/UiPrimitives";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { PreferencesProvider } from "./context/PreferencesContext";
+import { ThemeProvider, useTheme } from "./context/ThemeContext";
 import { WorkspaceAccountProvider } from "./context/WorkspaceAccountContext";
 import { CALM_TRANSITION } from "./components/MotionPrimitives";
 import { queryClient } from "./lib/queryClient";
@@ -262,36 +263,45 @@ function AppRoutes() {
   );
 }
 
+function AppToaster() {
+  const { theme } = useTheme();
+  return (
+    <Toaster
+      theme={theme}
+      position="bottom-right"
+      closeButton
+      toastOptions={{
+        classNames: {
+          toast:
+            "!bg-card !text-foreground !border !border-input !rounded-[var(--radius)] !shadow-lg",
+          title: "!text-foreground font-semibold",
+          description: "!text-muted-foreground",
+          actionButton: "!bg-primary !text-primary-foreground !rounded-full",
+          success: "!border-primary/50",
+          error: "!border-destructive/50",
+        },
+      }}
+    />
+  );
+}
+
 export default function App() {
   return (
     <AppErrorBoundary>
-      <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <AuthProvider>
-          <PreferencesProvider>
-            <WorkspaceAccountProvider>
-              <AppRoutes />
-            </WorkspaceAccountProvider>
-          </PreferencesProvider>
-          <Toaster
-            theme="dark"
-            position="bottom-right"
-            closeButton
-            toastOptions={{
-              classNames: {
-                toast:
-                  "!bg-card !text-foreground !border !border-input !rounded-[var(--radius)] !shadow-lg",
-                title: "!text-foreground font-semibold",
-                description: "!text-muted-foreground",
-                actionButton: "!bg-primary !text-primary-foreground !rounded-full",
-                success: "!border-primary/50",
-                error: "!border-destructive/50",
-              },
-            }}
-          />
-        </AuthProvider>
-      </BrowserRouter>
-    </QueryClientProvider>
+      <ThemeProvider>
+        <QueryClientProvider client={queryClient}>
+          <BrowserRouter>
+            <AuthProvider>
+              <PreferencesProvider>
+                <WorkspaceAccountProvider>
+                  <AppRoutes />
+                </WorkspaceAccountProvider>
+              </PreferencesProvider>
+              <AppToaster />
+            </AuthProvider>
+          </BrowserRouter>
+        </QueryClientProvider>
+      </ThemeProvider>
     </AppErrorBoundary>
   );
 }
