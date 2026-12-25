@@ -48,7 +48,7 @@ const checks = [
   ["primary-foreground", "primary", 4.5, "Text on primary button"],
   ["primary", "card", 4.5, "Primary link/metric on card"],
   ["secondary-foreground", "secondary", 4.5, "Text on secondary control"],
-  ["mint-foreground", "mint", 4.5, "Ink on Mint Signal highlight"],
+  ["mint-foreground", "mint", 4.5, "Ink on Amber Signal highlight"],
   ["accent-foreground", "accent", 4.5, "Accent label on accent wash"],
   ["destructive-foreground", "destructive", 4.5, "Text on destructive control"],
   ["destructive", "card", 4.5, "Destructive label/icon on card"],
@@ -79,7 +79,7 @@ const themes = [
 
 let failed = false;
 for (const { name, tokens } of themes) {
-  console.log(`\nMint Signal Token Contrast Audit — ${name}:`);
+  console.log(`\nCostGuard Token Contrast Audit — ${name}:`);
   for (const [fgKey, bgKey, minRatio, desc] of checks) {
     const fg = tokens[fgKey];
     const bg = tokens[bgKey];

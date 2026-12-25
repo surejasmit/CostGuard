@@ -17,10 +17,10 @@
 }
 
 /* ============================================================================
-   Mint Signal Design System — Dark Obsidian Theme
-   Black ground (#000000), obsidian cards (#0A0A0A), Mint primary (#51F0A8),
-   dark greens (#216A49 / #093723), soft pink destructive (#FF78A5), amber
-   warning (#FBBF24). All semantic pairs satisfy WCAG AA contrast.
+   CostGuard Amber Signal Design System — Dark Obsidian Theme
+   Black ground (#000000), obsidian cards (#0A0A0A), Solar Amber primary (#FF941A),
+   burnt copper (#9A4109 / #331704), sunlit gold warning (#FDE047), rose destructive
+   (#FF78A5). All semantic pairs satisfy WCAG AA contrast.
    ============================================================================ */
 :root {
   color-scheme: dark;
@@ -31,42 +31,48 @@
   --card-foreground: #f5f5f5;
   --popover: #0a0a0a;
   --popover-foreground: #f5f5f5;
-  --primary: #51f0a8;
-  --primary-foreground: #041b11;
-  --secondary: #216a49;
-  --secondary-foreground: #f5f5f5;
-  --mint: #51f0a8;
-  --mint-foreground: #041b11;
-  --accent: #093723;
-  --accent-foreground: #d7fcec;
+  --primary: #ff941a;
+  --primary-foreground: #170900;
+  --secondary: #9a4109;
+  --secondary-foreground: #fff7ed;
+  --mint: #ff941a;
+  --mint-foreground: #170900;
+  --accent: #331704;
+  --accent-foreground: #ffe4c4;
   --muted: #252527;
   --muted-foreground: #a3a3a3;
   --destructive: #ff78a5;
   --destructive-foreground: #200410;
-  --warning: #fbbf24;
-  --warning-foreground: #1e1302;
+  --warning: #fde047;
+  --warning-foreground: #1a1402;
   --border: #2e2e30;
   --input: #5e5e63;
-  --ring: #51f0a8;
+  --ring: #ff941a;
 
-  --chart-1: #51f0a8;
-  --chart-2: #34d399;
-  --chart-3: #fbbf24;
+  --chart-1: #ff941a;
+  --chart-2: #fbbf24;
+  --chart-3: #38bdf8;
   --chart-4: #ff78a5;
   --chart-5: #d4d4d8;
 
   --sidebar: #0a0a0a;
   --sidebar-foreground: #f5f5f5;
-  --sidebar-primary: #51f0a8;
-  --sidebar-primary-foreground: #041b11;
-  --sidebar-accent: #093723;
-  --sidebar-accent-foreground: #d7fcec;
+  --sidebar-primary: #ff941a;
+  --sidebar-primary-foreground: #170900;
+  --sidebar-accent: #331704;
+  --sidebar-accent-foreground: #ffe4c4;
   --sidebar-border: #2e2e30;
-  --sidebar-ring: #51f0a8;
+  --sidebar-ring: #ff941a;
+
+  /* Custom cloud-arrow brand emblem stops */
+  --logo-start: #ff5500;
+  --logo-mid: #ff8c14;
+  --logo-end: #ffc21a;
+  --logo-arrow: #ffffff;
 
   /* Restrained surface helpers (1px structural rules, dark photo scrims) */
-  --surface-glow: #093723;
-  --hero-radial: rgba(81, 240, 168, 0.12);
+  --surface-glow: #331704;
+  --hero-radial: rgba(255, 148, 26, 0.14);
   --hero-glass: rgba(10, 10, 10, 0.88);
   --backdrop: rgba(0, 0, 0, 0.72);
   --backdrop-clear: rgba(0, 0, 0, 0);
@@ -76,9 +82,9 @@
   --photo-ink: #f5f5f5;
   --photo-ink-muted: #d4d4d8;
   --card-shadow: 0 1px 0 0 rgba(255, 255, 255, 0.03);
-  --primary-shadow: 0 2px 10px -2px rgba(81, 240, 168, 0.18);
+  --primary-shadow: 0 2px 10px -2px rgba(255, 148, 26, 0.22);
   --layer-shadow: 0 -16px 40px -20px rgba(0, 0, 0, 0.85);
-  --skeleton-sheen: rgba(81, 240, 168, 0.08);
+  --skeleton-sheen: rgba(255, 148, 26, 0.09);
 
   /* Component-scaled radii: 14px panels, 8px inputs/subcards, 6px chips */
   --radius: 0.875rem;
@@ -89,60 +95,65 @@
 :root[data-theme="light"] {
   color-scheme: light;
 
-  --background: #e7ece9;
-  --foreground: #0f172a;
-  --card: #f2f5f3;
-  --card-foreground: #0f172a;
-  --popover: #f4f7f5;
-  --popover-foreground: #0f172a;
-  --primary: #047857;
-  --primary-foreground: #f4f9f6;
-  --secondary: #065f46;
-  --secondary-foreground: #f4f9f6;
-  --mint: #51f0a8;
-  --mint-foreground: #041b11;
-  --accent: #d8efe4;
-  --accent-foreground: #053e2f;
-  --muted: #dce2df;
-  --muted-foreground: #434e49;
+  --background: #edeae6;
+  --foreground: #1c1917;
+  --card: #f6f4f0;
+  --card-foreground: #1c1917;
+  --popover: #f8f6f3;
+  --popover-foreground: #1c1917;
+  --primary: #b83b06;
+  --primary-foreground: #fffaf5;
+  --secondary: #8c2d06;
+  --secondary-foreground: #fffaf5;
+  --mint: #ff941a;
+  --mint-foreground: #170900;
+  --accent: #fae8d4;
+  --accent-foreground: #7c2d12;
+  --muted: #e2ddd6;
+  --muted-foreground: #4a453f;
   --destructive: #be123c;
   --destructive-foreground: #fdf2f4;
-  --warning: #92400e;
+  --warning: #854d0e;
   --warning-foreground: #fefce8;
-  --border: #cbd4cf;
-  --input: #5a6660;
-  --ring: #047857;
+  --border: #d4cec5;
+  --input: #615b53;
+  --ring: #b83b06;
 
-  --chart-1: #047857;
-  --chart-2: #0f766e;
-  --chart-3: #b45309;
+  --chart-1: #b83b06;
+  --chart-2: #b45309;
+  --chart-3: #0369a1;
   --chart-4: #be123c;
-  --chart-5: #475569;
+  --chart-5: #57534e;
 
-  --sidebar: #edf1ef;
-  --sidebar-foreground: #0f172a;
-  --sidebar-primary: #047857;
-  --sidebar-primary-foreground: #f4f9f6;
-  --sidebar-accent: #d8efe4;
-  --sidebar-accent-foreground: #053e2f;
-  --sidebar-border: #cbd4cf;
-  --sidebar-ring: #047857;
+  --sidebar: #f1eee9;
+  --sidebar-foreground: #1c1917;
+  --sidebar-primary: #b83b06;
+  --sidebar-primary-foreground: #fffaf5;
+  --sidebar-accent: #fae8d4;
+  --sidebar-accent-foreground: #7c2d12;
+  --sidebar-border: #d4cec5;
+  --sidebar-ring: #b83b06;
 
-  /* Soft daylight surface helpers; photo scrims remain dark so ink over photography stays legible */
-  --surface-glow: #c7e6d7;
-  --hero-radial: rgba(4, 120, 87, 0.08);
-  --hero-glass: rgba(231, 236, 233, 0.92);
-  --backdrop: rgba(15, 23, 42, 0.45);
-  --backdrop-clear: rgba(15, 23, 42, 0);
+  --logo-start: #b83b06;
+  --logo-mid: #ea580c;
+  --logo-end: #f59e0b;
+  --logo-arrow: #ffffff;
+
+  /* Soft daylight warm-stone surface helpers; photo scrims remain dark for readability */
+  --surface-glow: #f5d8b8;
+  --hero-radial: rgba(184, 59, 6, 0.08);
+  --hero-glass: rgba(237, 234, 230, 0.92);
+  --backdrop: rgba(28, 25, 23, 0.48);
+  --backdrop-clear: rgba(28, 25, 23, 0);
   --photo-scrim-top: rgba(0, 0, 0, 0.35);
   --photo-scrim-mid: rgba(0, 0, 0, 0.72);
   --photo-scrim-bottom: rgba(0, 0, 0, 0.94);
   --photo-ink: #f5f5f5;
   --photo-ink-muted: #d4d4d8;
-  --card-shadow: 0 1px 2px 0 rgba(15, 23, 42, 0.06);
-  --primary-shadow: 0 2px 10px -2px rgba(4, 120, 87, 0.22);
-  --layer-shadow: 0 -16px 40px -20px rgba(15, 23, 42, 0.14);
-  --skeleton-sheen: rgba(4, 120, 87, 0.09);
+  --card-shadow: 0 1px 2px 0 rgba(28, 25, 23, 0.06);
+  --primary-shadow: 0 2px 10px -2px rgba(184, 59, 6, 0.22);
+  --layer-shadow: 0 -16px 40px -20px rgba(28, 25, 23, 0.14);
+  --skeleton-sheen: rgba(184, 59, 6, 0.08);
 
   accent-color: var(--primary);
   scrollbar-color: var(--input) var(--background);
@@ -638,113 +649,35 @@ dialog.cg-sheet-dialog[open] {
    Geometric AnimatedLogo Choreography
    ============================================================================ */
 @media (prefers-reduced-motion: no-preference) {
-  .cg-logo-animated .cg-logo-shield {
-    stroke-dasharray: 100;
-    stroke-dashoffset: 100;
-    animation: cg-shield-draw 450ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-  }
-
   .cg-logo-animated .cg-logo-cloud {
-    opacity: 0;
     transform-origin: center;
-    animation: cg-cloud-fill 360ms ease-out 260ms forwards;
+    animation: cg-cloud-fill 320ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
   }
 
-  .cg-logo-animated .cg-logo-scan {
-    opacity: 0;
-    animation: cg-scan-sweep 420ms ease-in-out 560ms forwards;
-  }
-
-  .cg-logo-animated .cg-logo-waste {
-    opacity: 0;
-    animation: cg-waste-trim 500ms ease-out 800ms forwards;
-  }
-
-  .cg-logo-animated .cg-logo-cut {
-    opacity: 0;
-    animation: cg-cut-draw 260ms ease-out 960ms forwards;
-  }
-
-  .cg-logo-animated .cg-logo-check {
-    stroke-dasharray: 40;
-    stroke-dashoffset: 40;
-    animation: cg-check-settle 380ms cubic-bezier(0.22, 1, 0.36, 1) 1180ms forwards;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .cg-logo-animated .cg-logo-waste,
-  .cg-logo-animated .cg-logo-scan {
-    display: none;
-  }
-}
-
-@keyframes cg-shield-draw {
-  to {
-    stroke-dashoffset: 0;
+  .cg-logo-animated .cg-logo-arrow {
+    transform-origin: 20px 18px;
+    animation: cg-arrow-drop 380ms cubic-bezier(0.22, 1, 0.36, 1) 90ms both;
   }
 }
 
 @keyframes cg-cloud-fill {
   from {
-    opacity: 0;
-    transform: scale(0.92);
+    opacity: 0.7;
+    transform: translateX(-2px) scale(0.96);
   }
   to {
     opacity: 1;
-    transform: scale(1);
+    transform: translateX(0) scale(1);
   }
 }
 
-@keyframes cg-scan-sweep {
-  0% {
-    opacity: 0;
-    transform: translateY(-5px);
-  }
-  30% {
-    opacity: 0.95;
-  }
-  80% {
-    opacity: 0.95;
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-}
-
-@keyframes cg-waste-trim {
-  0% {
-    opacity: 0;
-    transform: translate(0, 0);
-  }
-  25% {
-    opacity: 1;
-    transform: translate(0, 0);
-  }
-  65% {
-    opacity: 1;
-    transform: translate(1.5px, 1.5px);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(4px, 4px);
-  }
-}
-
-@keyframes cg-cut-draw {
+@keyframes cg-arrow-drop {
   from {
     opacity: 0;
-    transform: scale(0.85);
+    transform: translateY(-2.5px);
   }
   to {
     opacity: 1;
-    transform: scale(1);
-  }
-}
-
-@keyframes cg-check-settle {
-  to {
-    stroke-dashoffset: 0;
+    transform: translateY(0);
   }
 }

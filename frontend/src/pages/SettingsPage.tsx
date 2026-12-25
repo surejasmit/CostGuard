@@ -52,7 +52,7 @@ export function SettingsPage() {
             <div>
               <div className="font-medium text-foreground">Appearance theme</div>
               <div className="text-xs text-muted-foreground">
-                Switch between Dark Obsidian and Light Mint Signal surfaces.
+                Switch between Dark Obsidian and Light Amber Stone surfaces.
               </div>
             </div>
             <ThemeToggle />

@@ -10,8 +10,8 @@ export interface AnimatedLogoProps {
 }
 
 /**
- * Handcrafted CostGuard shield + diagonally trimmed cloud logo.
- * Resolves all fills & strokes strictly through Mint Signal CSS tokens.
+ * Custom CostGuard cloud, speed-streak, and C-downward-arrow emblem.
+ * Resolves all fills strictly through CSS theme variables (--logo-start/mid/end/arrow).
  */
 export function AnimatedLogo({
   size = 36,
@@ -21,87 +21,55 @@ export function AnimatedLogo({
   className = "",
 }: AnimatedLogoProps) {
   const uid = useId().replace(/:/g, "");
-  const shieldBg = monochrome ? "transparent" : "var(--background)";
-  const shieldStroke = monochrome ? "currentColor" : "var(--primary)";
-  const cloudFill = monochrome ? "currentColor" : "var(--foreground)";
-  const trimStroke = monochrome ? "currentColor" : "var(--primary)";
-  const saveStroke = monochrome ? "currentColor" : "var(--primary)";
-  const wasteFill = monochrome ? "currentColor" : "var(--warning)";
+  const cloudGradId = `cg-cloud-grad-${uid}`;
+  const tailFadeGradId = `cg-tail-fade-${uid}`;
+  const arrowMaskId = `cg-arrow-mask-${uid}`;
+  const width = Math.round(size * 1.4);
 
   return (
     <svg
       key={replayToken}
-      width={size}
+      width={width}
       height={size}
-      viewBox="0 0 32 32"
+      viewBox="0 0 46 32"
       fill="none"
       aria-hidden="true"
       className={`shrink-0 ${animate ? "cg-logo-animated" : "cg-logo-static"} ${className}`}
     >
       <defs>
-        <clipPath id={`cg-shield-clip-${uid}`}>
-          <path d="M16 3.5L26 7.1V15C26 21 21.8 25.9 16 28.2C10.2 25.9 6 21 6 15V7.1L16 3.5Z" />
-        </clipPath>
+        <linearGradient id={cloudGradId} x1="4" y1="29" x2="40" y2="3" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="var(--logo-start)" />
+          <stop offset="56%" stopColor="var(--logo-mid)" />
+          <stop offset="100%" stopColor="var(--logo-end)" />
+        </linearGradient>
+
+        <linearGradient id={tailFadeGradId} x1="14.5" y1="27" x2="23.4" y2="27" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="white" stopOpacity="1" />
+          <stop offset="45%" stopColor="white" stopOpacity="0.92" />
+          <stop offset="100%" stopColor="white" stopOpacity="0" />
+        </linearGradient>
+
+        <mask id={arrowMaskId}>
+          <rect x="0" y="0" width="46" height="32" fill="white" />
+          <rect x="14.5" y="24.2" width="10" height="5.5" fill={`url(#${tailFadeGradId})`} />
+        </mask>
       </defs>
 
-      {!monochrome && <rect width="32" height="32" rx="8" fill={shieldBg} />}
-
+      {/* Cloud body with three horizontal motion streaks */}
       <path
-        className="cg-logo-shield"
-        d="M16 3.5L26 7.1V15C26 21 21.8 25.9 16 28.2C10.2 25.9 6 21 6 15V7.1L16 3.5Z"
-        fill={monochrome ? "none" : "var(--accent)"}
-        stroke={shieldStroke}
-        strokeWidth="2"
-        strokeLinejoin="round"
-        pathLength={100}
+        className="cg-logo-cloud"
+        d="M7.5 29 C3.3 29 0.8 26.1 0.8 22.2 C0.8 18.6 3.3 15.9 6.6 15.3 C7.3 8.7 12.8 4.0 19.5 4.0 C26.1 4.0 31.3 8.5 32.3 14.8 C33.1 14.6 33.9 14.5 34.7 14.5 C38.6 14.5 41.4 17.2 41.6 20.6 L34.4 20.6 C33.5 20.6 33.5 21.9 34.4 21.9 L42.8 21.9 C44.0 21.9 44.8 22.7 44.8 23.7 C44.8 24.7 44.0 25.5 42.8 25.5 L31.4 25.5 C30.6 25.5 30.6 26.6 31.4 26.6 L38.0 26.6 C38.9 26.6 39.5 27.2 39.5 27.9 C39.5 28.6 38.9 29.0 38.0 29.0 H7.5 Z"
+        fill={monochrome ? "currentColor" : `url(#${cloudGradId})`}
       />
 
-      <g clipPath={`url(#cg-shield-clip-${uid})`}>
+      {/* Unified C sweeping smoothly into a downward cost-drop arrow */}
+      <g mask={`url(#${arrowMaskId})`}>
         <path
-          className="cg-logo-cloud"
-          d="M10.6 19.2C8.7 19.2 7.4 17.8 7.4 16.1C7.4 14.5 8.5 13.3 9.9 13C10.5 10.8 12.5 9.4 14.8 9.4C17.3 9.4 19.3 11 19.8 13.2L15.4 19.2H10.6Z"
-          fill={cloudFill}
+          className="cg-logo-arrow"
+          d="M23.6 29 H16.4 C9.4 29 5.3 24.5 5.3 18.7 C5.3 12.7 9.6 8.8 16.2 8.8 H21.2 C25.2 8.8 27.9 11.4 27.9 15.4 V18.6 H31.8 L25.4 25.8 L19.0 18.6 H22.9 V15.7 C22.9 14.0 21.8 13.1 20.1 13.1 H16.2 C12.3 13.1 10.1 15.4 10.1 18.7 C10.1 22.0 12.4 24.8 16.4 24.8 H18.2 C20.4 25.2 22.1 26.7 23.6 29 Z"
+          fill={monochrome ? "var(--background)" : "var(--logo-arrow)"}
         />
-
-        {animate && !monochrome && (
-          <path
-            className="cg-logo-waste"
-            d="M20.6 13.6C22.4 13.9 23.6 15.2 23.6 16.8C23.6 18.2 22.5 19.2 20.9 19.2H16.5L20.6 13.6Z"
-            fill={wasteFill}
-          />
-        )}
-
-        {animate && (
-          <line
-            className="cg-logo-scan"
-            x1="6"
-            y1="14"
-            x2="26"
-            y2="14"
-            stroke={trimStroke}
-            strokeWidth="1.5"
-            strokeLinecap="round"
-          />
-        )}
       </g>
-
-      <path
-        className="cg-logo-cut"
-        d="M20.4 12.6L15.7 19.4"
-        stroke={trimStroke}
-        strokeWidth="1.8"
-        strokeLinecap="round"
-      />
-
-      <path
-        className="cg-logo-check"
-        d="M21.4 14.6V20.6M19.2 18.6L21.4 20.8L23.6 18.6"
-        stroke={saveStroke}
-        strokeWidth="2.1"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        pathLength={40}
-      />
     </svg>
   );
 }

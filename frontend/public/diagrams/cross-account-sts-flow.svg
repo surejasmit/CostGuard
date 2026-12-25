@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 360" width="960" height="360" role="img" aria-label="Cross-account AWS IAM role and ExternalId assumption flow">
   <rect width="960" height="360" rx="14" fill="#0A0A0A" stroke="#2E2E30" stroke-width="1.5"/>
-  <text x="28" y="34" fill="#51F0A8" font-family="Plus Jakarta Sans, system-ui, sans-serif" font-size="11" font-weight="700" letter-spacing="1.4">CROSS-ACCOUNT STS TRUST BOUNDARY</text>
+  <text x="28" y="34" fill="#FF941A" font-family="Plus Jakarta Sans, system-ui, sans-serif" font-size="11" font-weight="700" letter-spacing="1.4">CROSS-ACCOUNT STS TRUST BOUNDARY</text>
   <text x="28" y="54" fill="#A3A3A3" font-family="Plus Jakarta Sans, system-ui, sans-serif" font-size="12">Short-lived session credentials only. Zero IAM access keys or secret keys stored.</text>
 
   <!-- CostGuard Control Plane -->
@@ -29,21 +29,21 @@
   <text x="108" y="263" fill="#A3A3A3" font-family="Plus Jakarta Sans, system-ui, sans-serif" font-size="11">Request 15m STS session</text>
 
   <!-- Arrow: AssumeRole -->
-  <line x1="298" y1="184" x2="386" y2="184" stroke="#51F0A8" stroke-width="2"/>
-  <polygon points="386,179 396,184 386,189" fill="#51F0A8"/>
-  <rect x="304" y="144" width="84" height="32" rx="6" fill="#093723" stroke="#216A49"/>
-  <text x="346" y="159" text-anchor="middle" fill="#D7FCEC" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700">AssumeRole</text>
-  <text x="346" y="171" text-anchor="middle" fill="#51F0A8" font-family="JetBrains Mono, monospace" font-size="9">+ ExternalId</text>
+  <line x1="298" y1="184" x2="386" y2="184" stroke="#FF941A" stroke-width="2"/>
+  <polygon points="386,179 396,184 386,189" fill="#FF941A"/>
+  <rect x="304" y="144" width="84" height="32" rx="6" fill="#331704" stroke="#9A4109"/>
+  <text x="346" y="159" text-anchor="middle" fill="#FFE4C4" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700">AssumeRole</text>
+  <text x="346" y="171" text-anchor="middle" fill="#FF941A" font-family="JetBrains Mono, monospace" font-size="9">+ ExternalId</text>
 
   <!-- Arrow: Return Temp Creds -->
-  <line x1="396" y1="246" x2="308" y2="246" stroke="#34D399" stroke-width="1.5" stroke-dasharray="5 4"/>
-  <polygon points="308,241 298,246 308,251" fill="#34D399"/>
+  <line x1="396" y1="246" x2="308" y2="246" stroke="#FBBF24" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <polygon points="308,241 298,246 308,251" fill="#FBBF24"/>
   <text x="347" y="263" text-anchor="middle" fill="#A3A3A3" font-family="JetBrains Mono, monospace" font-size="9.5">Temp STS Token (15m)</text>
 
   <!-- Customer AWS Account -->
-  <rect x="400" y="80" width="532" height="225" rx="10" fill="#000000" stroke="#216A49" stroke-width="1.5"/>
+  <rect x="400" y="80" width="532" height="225" rx="10" fill="#000000" stroke="#9A4109" stroke-width="1.5"/>
   <text x="418" y="106" fill="#F5F5F5" font-family="Plus Jakarta Sans, system-ui, sans-serif" font-size="13" font-weight="700">Customer AWS Account</text>
-  <text x="418" y="123" fill="#51F0A8" font-family="JetBrains Mono, monospace" font-size="10">Deployed via CloudFormation (Revoke anytime)</text>
+  <text x="418" y="123" fill="#FF941A" font-family="JetBrains Mono, monospace" font-size="10">Deployed via CloudFormation (Revoke anytime)</text>
 
   <!-- CloudFormation + IAM Scan Role -->
   <rect x="418" y="142" width="240" height="70" rx="8" fill="#0A0A0A" stroke="#2E2E30"/>
@@ -54,7 +54,7 @@
         <path d="M12,47 L52,47 L52,18 L12,18 L12,47 Z M54,17 L54,48 C54,48.552 53.553,49 53,49 L11,49 C10.447,49 10,48.552 10,48 L10,17 C10,16.448 10.447,16 11,16 L53,16 C53.553,16 54,16.448 54,17 L54,17 Z M35,39 L47,39 L47,37 L35,37 L35,39 Z M45,35 L49,35 L49,33 L45,33 L45,35 Z M35,35 L41,35 L41,33 L35,33 L35,35 Z M22.5,37.5 C22.5,37.776 22.725,38 23,38 C23.275,38 23.5,37.776 23.5,37.5 C23.5,37.224 23.275,37 23,37 C22.725,37 22.5,37.224 22.5,37.5 L22.5,37.5 Z M25.5,37.5 C25.5,38.522 24.882,39.401 24,39.788 L24,42 L22,42 L22,39.788 C21.118,39.401 20.5,38.522 20.5,37.5 C20.5,36.122 21.621,35 23,35 C24.379,35 25.5,36.122 25.5,37.5 L25.5,37.5 Z M16,42.995 L29.995,43 L29.996,41 L27,41 L27,39 L29.997,39 L29.998,37 L27,37 L27,35 L29.999,35 L30,33.005 L16.005,33 L16,42.995 Z M18,31.001 L28.001,31.004 L28.002,26 C28.002,24.976 27.2,24.273 26.722,23.945 C25.847,23.345 24.174,23 23.002,23 L23,23 C20.873,23 18.003,24.232 18.002,26 L18,31.001 Z M14.293,44.701 C14.105,44.513 14,44.259 14,43.994 L14.005,32 C14.005,31.447 14.453,31 15.005,31 L16,31 L16.002,26 C16.003,22.911 19.876,21 23,21 L23.002,21 C24.567,21 26.653,21.473 27.854,22.295 C29.239,23.246 30.003,24.562 30.002,26 L30.001,31.005 L31,31.006 C31.266,31.006 31.52,31.111 31.707,31.299 C31.895,31.487 32,31.741 32,32.006 L31.995,44 C31.995,44.553 31.547,45 30.995,45 L15,44.994 C14.734,44.994 14.48,44.889 14.293,44.701 L14.293,44.701 Z M47,30 L49,30 L49,28 L47,28 L47,30 Z M35,30 L44,30 L44,28 L35,28 L35,30 Z" id="AWS-Identity-and-Access-Management_Icon_48_Squid" fill="#FFFFFF"></path>
     </g></svg>
   <text x="480" y="168" fill="#F5F5F5" font-family="Plus Jakarta Sans, system-ui, sans-serif" font-size="12" font-weight="600">CostGuardScanRole</text>
-  <text x="480" y="185" fill="#51F0A8" font-family="JetBrains Mono, monospace" font-size="10">Read-Only (Default)</text>
+  <text x="480" y="185" fill="#FF941A" font-family="JetBrains Mono, monospace" font-size="10">Read-Only (Default)</text>
   <text x="480" y="200" fill="#A3A3A3" font-family="Plus Jakarta Sans, system-ui, sans-serif" font-size="10">Denies s3:GetObject, kms:Decrypt</text>
 
   <!-- Optional Remediation Role -->
@@ -66,7 +66,7 @@
         <path d="M42.008002,32.7880215 L46.0090023,32.7880215 L46.0090023,30.765708 L42.008002,30.765708 L42.008002,32.7880215 Z M23.0032508,42.8995891 L27.0042511,42.8995891 L27.0042511,40.8772756 L23.0032508,40.8772756 L23.0032508,42.8995891 Z M15.0012503,42.8995891 L20.0025006,42.8995891 L20.0025006,40.8772756 L15.0012503,40.8772756 L15.0012503,42.8995891 Z M15.0012503,37.8438053 L24.0035009,37.8438053 L24.0035009,35.8214918 L15.0012503,35.8214918 L15.0012503,37.8438053 Z M15.0012503,28.7433945 L22.0030008,28.7433945 L22.0030008,26.721081 L15.0012503,26.721081 L15.0012503,28.7433945 Z M15.0012503,32.7880215 L40.0075019,32.7880215 L40.0075019,30.765708 L15.0012503,30.765708 L15.0012503,32.7880215 Z M30.0050013,49.9776865 L12.0005001,49.9776865 L12.0005001,23.6876107 L30.0050013,23.6876107 L30.0050013,28.7433945 L32.0055014,28.7433945 L32.0055014,22.6764539 C32.0055014,22.1182954 31.5573893,21.6652971 31.0052513,21.6652971 L11.0002501,21.6652971 C10.4471118,21.6652971 10,22.1182954 10,22.6764539 L10,50.9888432 C10,51.5470018 10.4471118,52 11.0002501,52 L31.0052513,52 C31.5573893,52 32.0055014,51.5470018 32.0055014,50.9888432 L32.0055014,35.8214918 L30.0050013,35.8214918 L30.0050013,49.9776865 Z M54,30.765708 C54,36.364483 49.4268567,37.8438053 47.0092523,37.8438053 L35.0062516,37.8438053 L35.0062516,35.8214918 L47.0092523,35.8214918 C47.5173793,35.8174472 51.9994999,35.6435282 51.9994999,30.765708 C51.9994999,26.7069248 49.1987997,24.9161661 47.8424606,24.6846112 C47.3293323,24.5966406 46.9692423,24.1274639 47.0132533,23.6036847 C47.0142536,23.5905396 47.0152538,23.5773946 47.0172543,23.5652607 C46.9782446,21.9645995 46.20005,20.7957023 44.8657164,20.3477599 C43.5703926,19.9139736 42.1090273,20.2961909 41.3978495,21.2588121 C41.1777944,21.5571034 40.8177044,21.7138327 40.4476119,21.6541744 C40.0835209,21.5985608 39.7784446,21.3457716 39.6544136,20.9938891 C39.1832958,19.6632068 38.4971243,18.7956343 37.5408852,17.8289684 C35.2413103,15.5215087 32.9637409,14.2484623 29.3368342,15.5407206 C27.6914229,16.1261804 25.7129282,18.1434381 24.9257314,20.0353124 L23.0812703,19.2506548 C24.0915229,16.8238786 26.4951238,14.4092362 28.6726682,13.633679 C33.5648912,11.8904447 36.6166542,14.0512867 38.9522381,16.3961593 C39.7464366,17.1990177 40.4116029,17.9826642 40.9437359,18.9675309 C42.2180545,18.1292819 43.9174794,17.897727 45.4968742,18.4285843 C47.4703676,19.090892 48.7306827,20.7340218 48.9757439,22.9009307 C51.1832958,23.6754768 54,26.1851679 54,30.765708 L54,30.765708 Z" id="AWS-CloudFormation_Icon_48_Squid" fill="#FFFFFF"></path>
     </g></svg>
   <text x="480" y="249" fill="#F5F5F5" font-family="Plus Jakarta Sans, system-ui, sans-serif" font-size="12" font-weight="600">CostGuardRemediationRole</text>
-  <text x="480" y="266" fill="#FBBF24" font-family="JetBrains Mono, monospace" font-size="10">Optional · Scoped Write + Backup</text>
+  <text x="480" y="266" fill="#FDE047" font-family="JetBrains Mono, monospace" font-size="10">Optional · Scoped Write + Backup</text>
 
   <!-- Arrow to Read APIs -->
   <line x1="658" y1="177" x2="692" y2="177" stroke="#5E5E63" stroke-width="1.5"/>

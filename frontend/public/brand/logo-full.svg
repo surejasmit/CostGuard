@@ -1,30 +1,25 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 196 40" width="196" height="40" fill="none" role="img" aria-label="CostGuard">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 212 40" width="212" height="40" fill="none" role="img" aria-label="CostGuard">
+  <defs>
+    <linearGradient id="cg-full-grad" x1="4" y1="29" x2="40" y2="3" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#B83B06"/>
+      <stop offset="56%" stop-color="#EA580C"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+    <linearGradient id="cg-full-tail" x1="14.5" y1="27" x2="23.4" y2="27" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="white" stop-opacity="1"/>
+      <stop offset="45%" stop-color="white" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="white" stop-opacity="0"/>
+    </linearGradient>
+    <mask id="cg-full-mask">
+      <rect x="0" y="0" width="46" height="32" fill="white"/>
+      <rect x="14.5" y="24.2" width="10" height="5.5" fill="url(#cg-full-tail)"/>
+    </mask>
+  </defs>
   <g transform="translate(2, 4)">
-    <rect width="32" height="32" rx="8" fill="#E6ECE9"/>
-    <path
-      d="M16 3.5L26 7.1V15C26 21 21.8 25.9 16 28.2C10.2 25.9 6 21 6 15V7.1L16 3.5Z"
-      fill="#CCF6E3"
-      stroke="#146943"
-      stroke-width="2"
-      stroke-linejoin="round"
-    />
-    <path
-      d="M10.6 19.2C8.7 19.2 7.4 17.8 7.4 16.1C7.4 14.5 8.5 13.3 9.9 13C10.5 10.8 12.5 9.4 14.8 9.4C17.3 9.4 19.3 11 19.8 13.2L15.4 19.2H10.6Z"
-      fill="#091510"
-    />
-    <path
-      d="M20.4 12.6L15.7 19.4"
-      stroke="#146943"
-      stroke-width="1.8"
-      stroke-linecap="round"
-    />
-    <path
-      d="M21.4 14.6V20.6M19.2 18.6L21.4 20.8L23.6 18.6"
-      stroke="#146943"
-      stroke-width="2.1"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-    />
+    <path d="M7.5 29 C3.3 29 0.8 26.1 0.8 22.2 C0.8 18.6 3.3 15.9 6.6 15.3 C7.3 8.7 12.8 4.0 19.5 4.0 C26.1 4.0 31.3 8.5 32.3 14.8 C33.1 14.6 33.9 14.5 34.7 14.5 C38.6 14.5 41.4 17.2 41.6 20.6 L34.4 20.6 C33.5 20.6 33.5 21.9 34.4 21.9 L42.8 21.9 C44.0 21.9 44.8 22.7 44.8 23.7 C44.8 24.7 44.0 25.5 42.8 25.5 L31.4 25.5 C30.6 25.5 30.6 26.6 31.4 26.6 L38.0 26.6 C38.9 26.6 39.5 27.2 39.5 27.9 C39.5 28.6 38.9 29.0 38.0 29.0 H7.5 Z" fill="url(#cg-full-grad)"/>
+    <g mask="url(#cg-full-mask)">
+      <path d="M23.6 29 H16.4 C9.4 29 5.3 24.5 5.3 18.7 C5.3 12.7 9.6 8.8 16.2 8.8 H21.2 C25.2 8.8 27.9 11.4 27.9 15.4 V18.6 H31.8 L25.4 25.8 L19.0 18.6 H22.9 V15.7 C22.9 14.0 21.8 13.1 20.1 13.1 H16.2 C12.3 13.1 10.1 15.4 10.1 18.7 C10.1 22.0 12.4 24.8 16.4 24.8 H18.2 C20.4 25.2 22.1 26.7 23.6 29 Z" fill="#FFFFFF"/>
+    </g>
   </g>
-  <text x="44" y="27" fill="#091510" font-family="'Plus Jakarta Sans', system-ui, -apple-system, sans-serif" font-size="22" font-weight="700" letter-spacing="-0.03em">Cost<tspan fill="#146943">Guard</tspan></text>
+  <text x="56" y="27" fill="#1C1917" font-family="'Plus Jakarta Sans', system-ui, -apple-system, sans-serif" font-size="22" font-weight="700" letter-spacing="-0.03em">Cost<tspan fill="#B83B06">Guard</tspan></text>
 </svg>

@@ -143,7 +143,9 @@ async function run() {
 
     // Audit Log
     await page.goto(`${BASE_URL}/audit-logs`, { waitUntil: "networkidle", timeout: 25000 });
-    await page.waitForSelector("table", { timeout: 25000 });
+    await page.waitForSelector('section[aria-label="CloudWatch-style activity log stream"], table', {
+      timeout: 25000,
+    });
     await waitForDataReady(page);
     const auditPng = join(OUT_PUBLIC, "audit-log-2x.png");
     await page.screenshot({ path: auditPng, fullPage: false });
