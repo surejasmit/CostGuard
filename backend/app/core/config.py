@@ -124,6 +124,9 @@ class Settings(BaseSettings):
 
     # Optional transactional email providers (preferred over SES sandbox in cloud deploys)
     RESEND_API_KEY: str | None = None
+    GMAIL_CLIENT_ID: str | None = None
+    GMAIL_CLIENT_SECRET: str | None = None
+    GMAIL_REFRESH_TOKEN: str | None = None
     SMTP_HOST: str | None = None
     SMTP_PORT: int = 587
     SMTP_USER: str | None = None

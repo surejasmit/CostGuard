@@ -16,6 +16,13 @@ export function VerifyEmailPage() {
   const token = searchParams.get("token");
   const emailHint = searchParams.get("email") || user?.email || "";
   const nextTarget = sanitizeRedirectTarget(searchParams.get("next"));
+  const isPendingSignup = searchParams.get("pending") === "1";
+
+  const signinParams = new URLSearchParams();
+  if (emailHint) signinParams.set("email", emailHint);
+  if (isPendingSignup) signinParams.set("registered", "1");
+  if (nextTarget !== "/dashboard") signinParams.set("next", nextTarget);
+  const signinTarget = `/signin${signinParams.toString() ? `?${signinParams.toString()}` : ""}`;
 
   const [status, setStatus] = useState<"idle" | "verifying" | "verified" | "error">(
     token ? "verifying" : user?.email_verified ? "verified" : "idle",
@@ -67,7 +74,17 @@ export function VerifyEmailPage() {
   const handleResend = async () => {
     setResending(true);
     try {
-      await apiRequest("/auth/resend-verification", { method: "POST", body: "{}" });
+      if (user) {
+        await apiRequest("/auth/resend-verification", { method: "POST", body: "{}" });
+      } else if (emailHint) {
+        await apiRequest(
+          "/auth/resend-verification-email",
+          { method: "POST", body: JSON.stringify({ email: emailHint }) },
+          false,
+        );
+      } else {
+        throw new Error("Sign in first or open verification from your email address.");
+      }
       toast.success("Verification email sent");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Unable to resend verification email");
@@ -79,7 +96,7 @@ export function VerifyEmailPage() {
   return (
     <AuthShell
       title="Verify your email address"
-      subtitle="Confirm your inbox to receive scan summaries, approval links, and alert notifications."
+      subtitle="Confirm your inbox, then sign in with your email and password to open your CostGuard dashboard."
     >
       {status === "verifying" && (
         <div role="status" className="text-sm text-foreground py-4">
@@ -94,7 +111,9 @@ export function VerifyEmailPage() {
             <div>
               <div className="font-semibold">Your email address is verified</div>
               <p className="text-xs mt-1">
-                Continue to your workspace onboarding checklist to connect an AWS account or load sample data.
+                {user
+                  ? "Continue to your workspace onboarding checklist to connect an AWS account or load sample data."
+                  : "Sign in with your email and password to access your workspace."}
               </p>
             </div>
           </div>
@@ -102,16 +121,9 @@ export function VerifyEmailPage() {
             size="lg"
             variant="primary"
             className="w-full"
-            onClick={() =>
-              navigate(
-                user
-                  ? nextTarget
-                  : `/signin${nextTarget !== "/dashboard" ? `?next=${encodeURIComponent(nextTarget)}` : ""}`,
-                { replace: true },
-              )
-            }
+            onClick={() => navigate(user ? nextTarget : signinTarget, { replace: true })}
           >
-            {user ? "Continue" : "Continue to sign in"}
+            {user ? "Continue" : "Sign in with email & password"}
           </Button>
         </div>
       )}
@@ -119,16 +131,23 @@ export function VerifyEmailPage() {
       {status === "error" && (
         <div className="space-y-4">
           <NoticeBanner tone="error" message={err || "Verification link expired or invalid."} />
-          {user && (
-            <Button
-              variant="secondary"
-              loading={resending}
-              loadingText="Sending..."
-              onClick={() => void handleResend()}
-            >
-              Send new verification link
-            </Button>
-          )}
+          <div className="flex flex-wrap gap-2">
+            {(user || emailHint) && (
+              <Button
+                variant="secondary"
+                loading={resending}
+                loadingText="Sending..."
+                onClick={() => void handleResend()}
+              >
+                Send new verification link
+              </Button>
+            )}
+            {!user && (
+              <Button variant="primary" onClick={() => navigate(signinTarget, { replace: true })}>
+                Go to sign in
+              </Button>
+            )}
+          </div>
         </div>
       )}
 
@@ -136,7 +155,7 @@ export function VerifyEmailPage() {
         <div className="space-y-4">
           <p className="text-sm text-muted-foreground">
             We sent a verification link to{" "}
-            <strong className="font-semibold text-foreground">{emailHint || "your email"}</strong>. Open it to mark your email verified.
+            <strong className="font-semibold text-foreground">{emailHint || "your email"}</strong>. Open it to mark your email verified, then sign in with your email and password.
           </p>
 
           {devVerifyPath && (
@@ -156,23 +175,21 @@ export function VerifyEmailPage() {
           )}
 
           <div className="flex flex-wrap gap-2 pt-2">
-            {user && (
-              <>
-                <Button
-                  variant="primary"
-                  onClick={() => navigate(nextTarget, { replace: true })}
-                >
-                  Continue to dashboard
-                </Button>
-                <Button
-                  variant="secondary"
-                  loading={resending}
-                  loadingText="Sending..."
-                  onClick={() => void handleResend()}
-                >
-                  Resend verification email
-                </Button>
-              </>
+            <Button
+              variant="primary"
+              onClick={() => navigate(user ? nextTarget : signinTarget, { replace: true })}
+            >
+              {user ? "Continue" : "Sign in with email & password"}
+            </Button>
+            {(user || emailHint) && (
+              <Button
+                variant="secondary"
+                loading={resending}
+                loadingText="Sending..."
+                onClick={() => void handleResend()}
+              >
+                Resend verification email
+              </Button>
             )}
           </div>
         </div>

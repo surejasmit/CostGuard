@@ -98,3 +98,36 @@ def test_cookie_auth_csrf_lockout_verify_and_password_reset(client: TestClient) 
         json={"email": email, "password": "BrandNewPassword#2026", "remember_me": True},
     )
     assert ok_login.status_code == 200
+
+
+def test_signup_with_auto_login_false_requires_explicit_login(client: TestClient) -> None:
+    email = "explicit-signin@costguard.io"
+    reg = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": email,
+            "password": "StrongPassword123!",
+            "full_name": "Explicit User",
+            "organization_name": "Explicit Org",
+            "auto_login": False,
+        },
+    )
+    assert reg.status_code == 201
+    assert reg.json()["access_token"] == ""
+    assert "cg_access_token" not in client.cookies
+    # Must NOT have dashboard/session access before logging in with email & password
+    assert client.get("/api/v1/auth/me").status_code == 401
+
+    # Public resend verification email endpoint works cleanly before login
+    resend = client.post("/api/v1/auth/resend-verification-email", json={"email": email})
+    assert resend.status_code == 200
+    assert len(get_dev_outbox(email=email)) >= 2
+
+    # Logging in with email & password unlocks session
+    login = client.post(
+        "/api/v1/auth/login",
+        json={"email": email, "password": "StrongPassword123!"},
+    )
+    assert login.status_code == 200
+    assert "cg_access_token" in client.cookies
+    assert client.get("/api/v1/auth/me").status_code == 200

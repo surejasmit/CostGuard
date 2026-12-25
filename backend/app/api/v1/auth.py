@@ -45,6 +45,7 @@ from app.schemas.auth import (
     LoginRequest,
     RefreshRequest,
     RegisterRequest,
+    ResendVerificationRequest,
     ResetPasswordRequest,
     TokenResponse,
     UpdatePreferencesRequest,
@@ -227,7 +228,7 @@ def register(
     db.flush()
 
     raw_verify_token = _create_action_token(db, user=user, purpose=AuthTokenPurpose.VERIFY_EMAIL)
-    tokens = _issue_tokens_for_user(db, user)
+    tokens = _issue_tokens_for_user(db, user) if payload.auto_login else None
     record_audit_event(
         db,
         org_id=org.id,
@@ -240,7 +241,7 @@ def register(
     db.commit()
     if db.expire_on_commit:
         db.refresh(user)
-    verify_url = f"{settings.FRONTEND_BASE_URL}/verify-email?token={raw_verify_token}"
+    verify_url = f"{settings.FRONTEND_BASE_URL.rstrip('/')}/verify-email?token={raw_verify_token}"
     user_id = user.id
     user_email = user.email
     user_full_name = user.full_name
@@ -257,6 +258,9 @@ def register(
         action_url=verify_url,
         background_tasks=background_tasks,
     )
+    if tokens is None:
+        _clear_auth_cookies(response)
+        return TokenResponse(access_token="", refresh_token="", expires_in=0)
     _set_auth_cookies(response, tokens, remember_me=True)
     return tokens
 
@@ -517,7 +521,7 @@ def resend_verification(
     settings = get_settings()
     raw_token = _create_action_token(db, user=user, purpose=AuthTokenPurpose.VERIFY_EMAIL)
     db.commit()
-    verify_url = f"{settings.FRONTEND_BASE_URL}/verify-email?token={raw_token}"
+    verify_url = f"{settings.FRONTEND_BASE_URL.rstrip('/')}/verify-email?token={raw_token}"
     subj, text_body, html_body = render_welcome_verify_email(
         full_name=user.full_name, verify_url=verify_url
     )
@@ -529,6 +533,35 @@ def resend_verification(
         action_url=verify_url,
         background_tasks=background_tasks,
     )
+    return {"status": "sent"}
+
+
+@router.post("/resend-verification-email")
+@limiter.limit("10/minute")
+def resend_verification_by_email(
+    request: Request,
+    background_tasks: BackgroundTasks,
+    payload: ResendVerificationRequest,
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    settings = get_settings()
+    normalized = payload.email.lower().strip()
+    user = db.scalar(select(User).where(User.email == normalized))
+    if user and user.is_active and not user.email_verified:
+        raw_token = _create_action_token(db, user=user, purpose=AuthTokenPurpose.VERIFY_EMAIL)
+        db.commit()
+        verify_url = f"{settings.FRONTEND_BASE_URL.rstrip('/')}/verify-email?token={raw_token}"
+        subj, text_body, html_body = render_welcome_verify_email(
+            full_name=user.full_name, verify_url=verify_url
+        )
+        dispatch_auth_email(
+            to_email=user.email,
+            subject=subj,
+            text_body=text_body,
+            html_body=html_body,
+            action_url=verify_url,
+            background_tasks=background_tasks,
+        )
     return {"status": "sent"}
 
 
@@ -554,7 +587,7 @@ def forgot_password(
             target_id=str(user.id),
         )
         db.commit()
-        reset_url = f"{settings.FRONTEND_BASE_URL}/reset-password?token={raw_reset}"
+        reset_url = f"{settings.FRONTEND_BASE_URL.rstrip('/')}/reset-password?token={raw_reset}"
         subj, text_body, html_body = render_password_reset_email(
             full_name=user.full_name, reset_url=reset_url
         )

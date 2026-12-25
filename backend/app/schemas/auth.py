@@ -12,6 +12,11 @@ class RegisterRequest(BaseModel):
     password: str = Field(min_length=10, max_length=128)
     full_name: str = Field(min_length=1, max_length=255)
     organization_name: str = Field(min_length=1, max_length=255)
+    auto_login: bool = True
+
+
+class ResendVerificationRequest(BaseModel):
+    email: EmailStr
 
 
 class LoginRequest(BaseModel):

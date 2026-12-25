@@ -1,3 +1,4 @@
+import base64
 import html
 import logging
 import smtplib
@@ -132,8 +133,60 @@ def _send_via_resend(
         },
         timeout=8.0,
     )
+    if resp.status_code >= 400:
+        logger.warning(
+            "Resend rejected auth email (%s) to %s: %s", resp.status_code, to_email, resp.text
+        )
     resp.raise_for_status()
     logger.info("Auth email delivered via Resend to %s", to_email)
+
+
+def _send_via_gmail_api(
+    *,
+    settings: Settings,
+    sender: str,
+    to_email: str,
+    subject: str,
+    text_body: str,
+    html_body: str,
+) -> None:
+    token_resp = httpx.post(
+        "https://oauth2.googleapis.com/token",
+        data={
+            "client_id": (settings.GMAIL_CLIENT_ID or "").strip(),
+            "client_secret": (settings.GMAIL_CLIENT_SECRET or "").strip(),
+            "refresh_token": (settings.GMAIL_REFRESH_TOKEN or "").strip(),
+            "grant_type": "refresh_token",
+        },
+        timeout=8.0,
+    )
+    if token_resp.status_code >= 400:
+        logger.warning(
+            "Gmail OAuth token refresh failed (%s): %s", token_resp.status_code, token_resp.text
+        )
+    token_resp.raise_for_status()
+    access_token = token_resp.json()["access_token"]
+
+    msg = EmailMessage()
+    msg["From"] = sender
+    msg["To"] = to_email
+    msg["Subject"] = subject
+    msg.set_content(text_body)
+    msg.add_alternative(html_body, subtype="html")
+    raw_msg = base64.urlsafe_b64encode(msg.as_bytes()).decode("ascii")
+
+    send_resp = httpx.post(
+        "https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
+        headers={"Authorization": f"Bearer {access_token}"},
+        json={"raw": raw_msg},
+        timeout=8.0,
+    )
+    if send_resp.status_code >= 400:
+        logger.warning(
+            "Gmail API send rejected (%s) to %s: %s", send_resp.status_code, to_email, send_resp.text
+        )
+    send_resp.raise_for_status()
+    logger.info("Auth email delivered via Gmail API to %s", to_email)
 
 
 def _send_via_smtp(
@@ -175,6 +228,21 @@ def _send_auth_email_sync(
     sender = _resolve_sender(settings)
 
     try:
+        if (
+            settings.GMAIL_CLIENT_ID
+            and settings.GMAIL_CLIENT_SECRET
+            and settings.GMAIL_REFRESH_TOKEN
+        ):
+            _send_via_gmail_api(
+                settings=settings,
+                sender=sender,
+                to_email=to_email,
+                subject=subject,
+                text_body=text_body,
+                html_body=html_body,
+            )
+            return
+
         if settings.RESEND_API_KEY:
             _send_via_resend(
                 api_key=settings.RESEND_API_KEY.strip(),
@@ -246,7 +314,8 @@ def dispatch_auth_email(
         return
 
     has_direct_provider = bool(
-        settings.RESEND_API_KEY
+        (settings.GMAIL_CLIENT_ID and settings.GMAIL_CLIENT_SECRET and settings.GMAIL_REFRESH_TOKEN)
+        or settings.RESEND_API_KEY
         or (settings.SMTP_HOST and settings.SMTP_USER and settings.SMTP_PASSWORD)
     )
     if not settings.NOTIFICATIONS_ENABLED and not has_direct_provider:

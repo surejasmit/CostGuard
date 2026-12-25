@@ -27,6 +27,7 @@ def test_resend_dispatch_sends_http_request(monkeypatch) -> None:
     get_settings.cache_clear()
 
     post_mock = MagicMock()
+    post_mock.return_value.status_code = 200
     post_mock.return_value.raise_for_status = MagicMock()
     monkeypatch.setattr("app.services.auth_emails.httpx.post", post_mock)
 
@@ -71,5 +72,35 @@ def test_smtp_dispatch_sends_mime_email(monkeypatch) -> None:
         smtp_instance.starttls.assert_called_once()
         smtp_instance.login.assert_called_once_with("alerts@example.com", "app-password-here")
         smtp_instance.send_message.assert_called_once()
+    finally:
+        get_settings.cache_clear()
+
+
+def test_gmail_api_oauth_dispatch_sends_https_messages(monkeypatch) -> None:
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.delenv("RESEND_API_KEY", raising=False)
+    monkeypatch.setenv("GMAIL_CLIENT_ID", "cid-123")
+    monkeypatch.setenv("GMAIL_CLIENT_SECRET", "csec-456")
+    monkeypatch.setenv("GMAIL_REFRESH_TOKEN", "1//refresh-789")
+    monkeypatch.setenv("EMAIL_FROM", "CostGuard <owner@gmail.com>")
+    get_settings.cache_clear()
+
+    token_resp = MagicMock(status_code=200)
+    token_resp.json.return_value = {"access_token": "ya29.test_access"}
+    send_resp = MagicMock(status_code=200)
+    post_mock = MagicMock(side_effect=[token_resp, send_resp])
+    monkeypatch.setattr("app.services.auth_emails.httpx.post", post_mock)
+
+    try:
+        dispatch_auth_email(
+            to_email="signup@example.com",
+            subject="Verify your email",
+            text_body="Verify here",
+            html_body="<p>Verify here</p>",
+        )
+        assert post_mock.call_count == 2
+        assert "oauth2.googleapis.com/token" in post_mock.call_args_list[0].args[0]
+        assert "gmail.googleapis.com/gmail/v1/users/me/messages/send" in post_mock.call_args_list[1].args[0]
+        assert "raw" in post_mock.call_args_list[1].kwargs["json"]
     finally:
         get_settings.cache_clear()

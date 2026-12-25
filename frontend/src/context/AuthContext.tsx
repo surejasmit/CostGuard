@@ -77,16 +77,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       full_name: string;
       organization_name: string;
     }) => {
-      const tokens = await apiRequest<TokenResponse>(
+      await apiRequest<TokenResponse>(
         "/auth/register",
-        { method: "POST", body: JSON.stringify(data) },
+        { method: "POST", body: JSON.stringify({ ...data, auto_login: false }) },
         false,
       );
+      clearSessionState();
       queryClient.clear();
-      if (typeof tokens.expires_in === "number") {
-        recordSessionExpiry(tokens.expires_in);
-      }
-      setUser(await fetchCurrentUser());
+      setUser(null);
     },
     [],
   );

@@ -96,7 +96,7 @@ export function SignupPage() {
         full_name: fullName.trim(),
         organization_name: orgName.trim(),
       });
-      toast.success("Workspace created. Verify your email to finish setup.");
+      toast.success("Account created. Check your email for your verification link, then sign in.");
       navigate(
         `/verify-email?pending=1&email=${encodeURIComponent(email.trim())}&next=${encodeURIComponent(nextTarget)}`,
         { replace: true },

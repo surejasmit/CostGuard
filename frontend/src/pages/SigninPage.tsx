@@ -16,8 +16,9 @@ export function SigninPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const nextTarget = sanitizeRedirectTarget(searchParams.get("next"));
+  const registeredJustNow = searchParams.get("registered") === "1";
 
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(() => searchParams.get("email") ?? "");
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
@@ -80,6 +81,15 @@ export function SigninPage() {
       title="Sign in to your workspace"
       subtitle="Review AWS waste findings, approve remediations, and track savings across accounts."
     >
+      {registeredJustNow && (
+        <div className="mb-4">
+          <NoticeBanner
+            tone="success"
+            message="Workspace created. Verify your email if needed, then sign in with your email and password to open your dashboard."
+          />
+        </div>
+      )}
+
       {submitError && (
         <div className="mb-4">
           <NoticeBanner tone="error" message={submitError} />
