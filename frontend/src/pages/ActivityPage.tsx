@@ -1,5 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, Play } from "lucide-react";
+import {
+  AlertCircle,
+  AlertTriangle,
+  ChevronDown,
+  ChevronRight,
+  Download,
+  Info,
+  Play,
+  Search,
+  Terminal,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -7,37 +17,67 @@ import { CopyButton, RelativeTime } from "../components/DeveloperTools";
 import { SlideOverDrawer } from "../components/SlideOverDrawer";
 import { EmptyState, NoticeBanner, StatusPill, TableSkeleton } from "../components/UiPrimitives";
 import { Button } from "../components/ui/Button";
-import { useWorkspaceAccount } from "../context/WorkspaceAccountContext";
 import { useAuth } from "../context/AuthContext";
 import { usePreferences } from "../context/PreferencesContext";
+import { useWorkspaceAccount } from "../context/WorkspaceAccountContext";
+import {
+  buildActivityLogEvents,
+  formatLogfmtValue,
+  type ActivityLogEvent,
+  type LogLevel,
+} from "../lib/activityLogFormat";
 import { apiRequest, makeIdempotencyKey } from "../lib/api";
-import { exportToCsv } from "../lib/format";
+import { exportToCsv, formatExactTime, formatRelativeTime } from "../lib/format";
 import { queryKeys } from "../lib/queryClient";
 import type { AuditLogEntry, ScanJob } from "../types/api";
 
 export type ActivityTypeFilter = "all" | "scans" | "audit" | "remediations" | "failures";
 type DateWindow = "all" | "24h" | "7d" | "30d";
-
-interface ActivityEvent {
-  id: string;
-  kind: "scan" | "audit";
-  timestamp: string;
-  actor: string;
-  action: string;
-  target: string;
-  result: string;
-  isFailure: boolean;
-  summary: string;
-  raw: ScanJob | AuditLogEntry;
-}
+type TimeFormat = "utc" | "relative";
 
 function resultTone(result: string, isFailure: boolean): "lime" | "amber" | "rose" | "neutral" {
   if (isFailure) return "rose";
-  if (result === "completed" || result === "success" || result === "succeeded" || result === "connected") {
+  if (
+    result === "completed" ||
+    result === "success" ||
+    result === "succeeded" ||
+    result === "connected"
+  ) {
     return "lime";
   }
   if (result === "running" || result === "pending" || result === "partial") return "amber";
   return "neutral";
+}
+
+function LevelTag({ level }: { level: LogLevel }) {
+  if (level === "ERROR") {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-destructive/45 bg-muted px-1.5 py-0.5 font-mono text-[10px] font-semibold text-destructive whitespace-nowrap">
+        <AlertCircle className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+        ERROR
+      </span>
+    );
+  }
+  if (level === "WARN") {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-warning/45 bg-muted px-1.5 py-0.5 font-mono text-[10px] font-semibold text-warning whitespace-nowrap">
+        <AlertTriangle className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+        WARN
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-primary/40 bg-accent px-1.5 py-0.5 font-mono text-[10px] font-semibold text-accent-foreground whitespace-nowrap">
+      <Info className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+      INFO
+    </span>
+  );
+}
+
+function normalizeAuditItems(payload: { items?: AuditLogEntry[] } | AuditLogEntry[] | undefined): AuditLogEntry[] {
+  if (!payload) return [];
+  if (Array.isArray(payload)) return payload;
+  return Array.isArray(payload.items) ? payload.items : [];
 }
 
 export function ActivityPage({ defaultFilter = "all" }: { defaultFilter?: ActivityTypeFilter }) {
@@ -51,7 +91,10 @@ export function ActivityPage({ defaultFilter = "all" }: { defaultFilter?: Activi
   const initialType = (searchParams.get("type") as ActivityTypeFilter | null) ?? defaultFilter;
   const [typeFilter, setTypeFilter] = useState<ActivityTypeFilter>(initialType);
   const [dateWindow, setDateWindow] = useState<DateWindow>("all");
-  const [selectedEvent, setSelectedEvent] = useState<ActivityEvent | null>(null);
+  const [timeFormat, setTimeFormat] = useState<TimeFormat>("utc");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
+  const [selectedEvent, setSelectedEvent] = useState<ActivityLogEvent | null>(null);
 
   const scansQuery = useQuery({
     queryKey: queryKeys.scans,
@@ -64,7 +107,8 @@ export function ActivityPage({ defaultFilter = "all" }: { defaultFilter?: Activi
 
   const auditQuery = useQuery({
     queryKey: queryKeys.auditLogs(""),
-    queryFn: ({ signal }) => apiRequest<{ items: AuditLogEntry[] }>("/audit-logs", { signal }),
+    queryFn: ({ signal }) =>
+      apiRequest<{ items?: AuditLogEntry[] } | AuditLogEntry[]>("/audit-logs", { signal }),
   });
 
   const scanMutation = useMutation({
@@ -89,47 +133,12 @@ export function ActivityPage({ defaultFilter = "all" }: { defaultFilter?: Activi
     [accounts],
   );
 
-  const mergedEvents = useMemo<ActivityEvent[]>(() => {
-    const out: ActivityEvent[] = [];
+  const auditItems = useMemo(() => normalizeAuditItems(auditQuery.data), [auditQuery.data]);
 
-    for (const s of scansQuery.data ?? []) {
-      const isFailure = s.status === "failed" || s.status === "partial";
-      const acctName = accountNameById.get(s.aws_account_id) ?? s.aws_account_id.slice(0, 8);
-      out.push({
-        id: `scan-${s.id}`,
-        kind: "scan",
-        timestamp: s.completed_at ?? s.started_at ?? s.created_at,
-        actor: s.trigger === "scheduled" ? "Scheduler" : "Manual trigger",
-        action: `AWS scan (${s.regions_scanned.length || 1} regions)`,
-        target: acctName,
-        result: s.status,
-        isFailure,
-        summary:
-          s.error_message ||
-          `${s.findings_count} findings ($${Number(s.total_monthly_savings_usd).toFixed(2)}/mo)`,
-        raw: s,
-      });
-    }
-
-    for (const a of auditQuery.data?.items ?? []) {
-      const isFailure = a.status === "failed" || a.status === "error" || a.status === "rejected";
-      out.push({
-        id: `audit-${a.id}`,
-        kind: "audit",
-        timestamp: a.created_at,
-        actor: a.actor_user_id ? `User ${a.actor_user_id.slice(0, 8)}` : "System",
-        action: a.action.replaceAll(".", " "),
-        target: `${a.target_type}:${a.target_id.slice(0, 12)}`,
-        result: a.status,
-        isFailure,
-        summary: typeof a.details?.reason === "string" ? a.details.reason : a.target_id,
-        raw: a,
-      });
-    }
-
-    out.sort((x, y) => new Date(y.timestamp).getTime() - new Date(x.timestamp).getTime());
-    return out;
-  }, [scansQuery.data, auditQuery.data?.items, accountNameById]);
+  const mergedEvents = useMemo(
+    () => buildActivityLogEvents(scansQuery.data ?? [], auditItems, accountNameById),
+    [scansQuery.data, auditItems, accountNameById],
+  );
 
   const filteredEvents = useMemo(() => {
     const now = Date.now();
@@ -141,18 +150,30 @@ export function ActivityPage({ defaultFilter = "all" }: { defaultFilter?: Activi
           : dateWindow === "30d"
             ? 30 * 86_400_000
             : null;
+    const q = searchQuery.trim().toLowerCase();
 
     return mergedEvents.filter((ev) => {
       if (cutoffMs !== null && now - new Date(ev.timestamp).getTime() > cutoffMs) {
         return false;
       }
-      if (typeFilter === "scans") return ev.kind === "scan";
-      if (typeFilter === "audit") return ev.kind === "audit";
-      if (typeFilter === "remediations") return ev.action.includes("remediat");
-      if (typeFilter === "failures") return ev.isFailure;
+      if (typeFilter === "scans" && ev.kind !== "scan") return false;
+      if (typeFilter === "audit" && ev.kind !== "audit") return false;
+      if (typeFilter === "remediations" && !ev.action.toLowerCase().includes("remediat")) {
+        return false;
+      }
+      if (typeFilter === "failures" && !ev.isFailure) return false;
+      if (q && !ev.searchableText.includes(q)) return false;
       return true;
     });
-  }, [mergedEvents, typeFilter, dateWindow]);
+  }, [mergedEvents, typeFilter, dateWindow, searchQuery]);
+
+  const errorCount = useMemo(
+    () => filteredEvents.filter((e) => e.isFailure).length,
+    [filteredEvents],
+  );
+
+  const allExpanded =
+    filteredEvents.length > 0 && filteredEvents.every((ev) => expandedIds.has(ev.id));
 
   const scanTargetId = selectedAccountId || accounts[0]?.id;
 
@@ -164,34 +185,54 @@ export function ActivityPage({ defaultFilter = "all" }: { defaultFilter?: Activi
     setSearchParams(params, { replace: true });
   };
 
+  const toggleRowExpanded = (id: string) => {
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleExpandAll = () => {
+    if (allExpanded) {
+      setExpandedIds(new Set());
+    } else {
+      setExpandedIds(new Set(filteredEvents.map((e) => e.id)));
+    }
+  };
+
   const handleExport = () => {
     exportToCsv(
-      "costguard-activity.csv",
-      ["When", "Who or What", "Action", "Target", "Result", "Details"],
+      "costguard-activity-logs.csv",
+      ["UTC Timestamp", "Level", "Stream", "Actor", "Action", "Target", "Status", "Structured Line"],
       filteredEvents.map((e) => [
-        e.timestamp,
+        e.utcStamp,
+        e.level,
+        e.stream,
         e.actor,
         e.action,
         e.target,
         e.result,
-        e.summary,
+        e.rawLogLine,
       ]),
     );
   };
 
   const isLoading = scansQuery.isLoading || auditQuery.isLoading;
+  const rowPadY = density === "dense" ? "py-2" : "py-2.5";
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">Activity</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Unified log of AWS scans, remediation actions, and account configuration changes.
+            Structured execution stream for AWS scans, EC2/EBS remediations, and IAM audit events.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <Button
             type="button"
             variant="secondary"
@@ -217,15 +258,16 @@ export function ActivityPage({ defaultFilter = "all" }: { defaultFilter?: Activi
         </div>
       </div>
 
-      {/* Simple filters */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Log stream query & filter toolbar */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-1.5">
           {(
             [
-              { id: "all", label: "All activity" },
-              { id: "scans", label: "Scans" },
-              { id: "remediations", label: "Remediations" },
-              { id: "failures", label: "Failures only" },
+              { id: "all", label: "All streams" },
+              { id: "scans", label: "aws.scan" },
+              { id: "remediations", label: "ec2.remediation" },
+              { id: "audit", label: "Audit" },
+              { id: "failures", label: "Errors only" },
             ] as { id: ActivityTypeFilter; label: string }[]
           ).map((f) => (
             <button
@@ -233,9 +275,9 @@ export function ActivityPage({ defaultFilter = "all" }: { defaultFilter?: Activi
               type="button"
               onClick={() => handleFilterChange(f.id)}
               aria-pressed={typeFilter === f.id}
-              className={`px-3 py-1.5 text-xs font-medium rounded-full border transition-colors cursor-pointer ${
+              className={`px-3 py-1.5 font-mono text-xs font-medium rounded-full border transition-colors cursor-pointer ${
                 typeFilter === f.id
-                  ? "border-primary/50 bg-primary/10 text-primary"
+                  ? "border-primary/50 bg-accent text-accent-foreground"
                   : "border-border bg-card text-muted-foreground hover:text-foreground"
               }`}
             >
@@ -244,23 +286,67 @@ export function ActivityPage({ defaultFilter = "all" }: { defaultFilter?: Activi
           ))}
         </div>
 
-        <select
-          aria-label="Filter by date range"
-          value={dateWindow}
-          onChange={(e) => setDateWindow(e.target.value as DateWindow)}
-          className="cg-input px-2.5 py-1.5 text-xs"
-        >
-          <option value="all">All dates</option>
-          <option value="24h">Last 24 hours</option>
-          <option value="7d">Last 7 days</option>
-          <option value="30d">Last 30 days</option>
-        </select>
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="relative w-full sm:w-64 min-w-0">
+            <Search
+              className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Filter logs (i-..., vol-..., region)"
+              aria-label="Filter log events"
+              className="cg-input w-full pl-8 pr-2.5 py-1.5 font-mono text-xs"
+            />
+          </label>
+
+          <div
+            className="inline-flex rounded-[var(--radius-md)] border border-border bg-card p-0.5"
+            role="group"
+            aria-label="Timestamp format"
+          >
+            {(
+              [
+                { id: "utc", label: "UTC ISO" },
+                { id: "relative", label: "Relative" },
+              ] as { id: TimeFormat; label: string }[]
+            ).map((mode) => (
+              <button
+                key={mode.id}
+                type="button"
+                onClick={() => setTimeFormat(mode.id)}
+                aria-pressed={timeFormat === mode.id}
+                className={`px-2 py-1 font-mono text-[11px] rounded-[var(--radius-sm)] transition-colors cursor-pointer ${
+                  timeFormat === mode.id
+                    ? "bg-muted text-foreground font-semibold"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {mode.label}
+              </button>
+            ))}
+          </div>
+
+          <select
+            aria-label="Filter by date range"
+            value={dateWindow}
+            onChange={(e) => setDateWindow(e.target.value as DateWindow)}
+            className="cg-input px-2.5 py-1.5 text-xs"
+          >
+            <option value="all">All dates</option>
+            <option value="24h">Last 24 hours</option>
+            <option value="7d">Last 7 days</option>
+            <option value="30d">Last 30 days</option>
+          </select>
+        </div>
       </div>
 
       {(scansQuery.isError || auditQuery.isError) && (
         <NoticeBanner
           tone="error"
-          message="Could not load full activity timeline. Retry in a moment or check account permissions."
+          message="Could not load full activity stream. Retry in a moment or check account permissions."
         />
       )}
 
@@ -268,82 +354,247 @@ export function ActivityPage({ defaultFilter = "all" }: { defaultFilter?: Activi
         <TableSkeleton rows={6} />
       ) : filteredEvents.length === 0 ? (
         <EmptyState
-          title="No matching activity"
-          description="Events appear here automatically when scans run or team members update findings and policies."
+          title="No matching log events"
+          description="Events appear here automatically when AWS scans run, EC2/EBS remediations execute, or IAM audit records are emitted."
         />
       ) : (
-        <div className="cg-card overflow-hidden">
-          <div data-density={density} className="cg-table-wrap max-h-[68vh]">
-            <table className="cg-table">
-              <thead>
-                <tr>
-                  <th>When</th>
-                  <th>Who or what</th>
-                  <th>Action</th>
-                  <th>Target</th>
-                  <th>Result</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredEvents.map((ev) => (
-                  <tr
-                    key={ev.id}
-                    onClick={() => setSelectedEvent(ev)}
-                    className={`cursor-pointer ${
-                      ev.isFailure ? "bg-destructive/5 hover:bg-destructive/10" : ""
-                    }`}
-                  >
-                    <td className="text-xs text-muted-foreground whitespace-nowrap">
-                      <RelativeTime value={ev.timestamp} />
-                    </td>
-                    <td className="text-xs text-muted-foreground whitespace-nowrap">{ev.actor}</td>
-                    <td>
-                      <div className="text-sm font-medium text-foreground">{ev.action}</div>
-                      {ev.isFailure && (
-                        <div className="text-xs text-destructive mt-0.5 line-clamp-1">
-                          {ev.summary}
-                        </div>
-                      )}
-                    </td>
-                    <td className="font-mono text-xs text-muted-foreground">{ev.target}</td>
-                    <td>
-                      <StatusPill
-                        label={ev.result}
-                        tone={resultTone(ev.result, ev.isFailure)}
-                      />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        <section
+          aria-label="CloudWatch-style activity log stream"
+          className="cg-card overflow-hidden"
+        >
+          {/* Log stream chrome header */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/50 px-3.5 py-2">
+            <div className="flex flex-wrap items-center gap-2.5 min-w-0 font-mono text-xs">
+              <span className="inline-flex items-center gap-1.5 text-foreground font-semibold">
+                <Terminal className="h-3.5 w-3.5 text-primary shrink-0" aria-hidden="true" />
+                <span className="truncate">/aws/costguard/activity-stream</span>
+              </span>
+              <span className="text-muted-foreground tabular-nums">
+                {filteredEvents.length} {filteredEvents.length === 1 ? "event" : "events"}
+              </span>
+              {errorCount > 0 && (
+                <span className="rounded-[var(--radius-sm)] border border-destructive/40 bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-destructive tabular-nums">
+                  {errorCount} error{errorCount === 1 ? "" : "s"}
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={toggleExpandAll}
+                className="rounded-[var(--radius-sm)] border border-border bg-card px-2 py-1 font-mono text-[11px] font-medium text-muted-foreground hover:border-input hover:text-foreground transition-colors cursor-pointer"
+              >
+                {allExpanded ? "Collapse all" : "Expand all"}
+              </button>
+              <CopyButton
+                value={filteredEvents.map((e) => e.rawLogLine).join("\n")}
+                label="Copy stream"
+              />
+            </div>
           </div>
-        </div>
+
+          {/* Column header */}
+          <div className="hidden lg:grid lg:grid-cols-[24px_196px_74px_138px_minmax(0,1fr)_68px] lg:gap-3 border-b border-border bg-background/60 px-3.5 py-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            <span aria-hidden="true" />
+            <span>Timestamp</span>
+            <span>Level</span>
+            <span>Stream</span>
+            <span>Message (key=value)</span>
+            <span className="text-right">Event</span>
+          </div>
+
+          {/* Log entries */}
+          <div className="divide-y divide-border max-h-[68vh] overflow-y-auto">
+            {filteredEvents.map((ev) => {
+              const isOpen = expandedIds.has(ev.id);
+              const borderAccent =
+                ev.level === "ERROR"
+                  ? "border-l-2 border-l-destructive bg-destructive/5"
+                  : ev.level === "WARN"
+                    ? "border-l-2 border-l-warning"
+                    : "border-l-2 border-l-transparent";
+
+              return (
+                <div key={ev.id} className={borderAccent}>
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    aria-expanded={isOpen}
+                    onClick={() => toggleRowExpanded(ev.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        toggleRowExpanded(ev.id);
+                      }
+                    }}
+                    className={`w-full text-left px-3.5 ${rowPadY} grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-1.5 lg:grid-cols-[24px_196px_74px_138px_minmax(0,1fr)_68px] lg:items-start lg:gap-3 hover:bg-muted/45 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-[-2px]`}
+                  >
+                    {/* Mobile metadata header row / desktop grid cells */}
+                    <div className="col-start-1 row-start-1 flex flex-wrap items-center gap-2 lg:contents">
+                      <span className="inline-flex h-5 w-5 items-center justify-center text-muted-foreground shrink-0">
+                        {isOpen ? (
+                          <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                        ) : (
+                          <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                        )}
+                      </span>
+
+                      <span
+                        title={`${formatExactTime(ev.timestamp)} (${formatRelativeTime(ev.timestamp)})`}
+                        className="font-mono text-[11px] leading-5 text-muted-foreground tabular-nums whitespace-nowrap"
+                      >
+                        {timeFormat === "utc" ? (
+                          ev.utcStamp
+                        ) : (
+                          <RelativeTime value={ev.timestamp} />
+                        )}
+                      </span>
+
+                      <div className="shrink-0">
+                        <LevelTag level={ev.level} />
+                      </div>
+
+                      <span className="font-mono text-[11px] leading-5 text-primary font-medium truncate">
+                        [{ev.stream}]
+                      </span>
+                    </div>
+
+                    {/* Structured logfmt key=value body */}
+                    <div className="col-span-2 lg:col-span-1 min-w-0 font-mono text-xs leading-5 flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 break-words">
+                      {ev.fields.map((field) => (
+                        <span key={`${ev.id}-${field.key}`} className="max-w-full break-all sm:break-words">
+                          <span className="text-muted-foreground">{field.key}=</span>
+                          <span
+                            className={
+                              field.isError
+                                ? "text-destructive font-semibold"
+                                : field.key === "target" || field.key === "account"
+                                  ? "text-foreground font-medium"
+                                  : "text-foreground"
+                            }
+                          >
+                            {formatLogfmtValue(field.value)}
+                          </span>
+                        </span>
+                      ))}
+                    </div>
+
+                    {/* Single responsive Inspect button (top-right on mobile, last column on desktop) */}
+                    <div className="col-start-2 row-start-1 justify-self-end lg:col-auto lg:row-auto lg:flex lg:justify-end">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedEvent(ev);
+                        }}
+                        className="rounded-[var(--radius-sm)] border border-border bg-card px-2 py-0.5 font-mono text-[11px] font-medium text-muted-foreground hover:border-input hover:text-foreground transition-colors cursor-pointer"
+                      >
+                        Inspect
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Inline expanded CloudWatch-style structured fields + JSON */}
+                  {isOpen && (
+                    <div className="border-t border-border bg-background/75 px-3.5 py-3 lg:pl-11 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-border bg-card px-3 py-2">
+                        <code className="font-mono text-[11px] text-foreground break-all">
+                          {ev.rawLogLine}
+                        </code>
+                        <CopyButton value={ev.rawLogLine} label="Copy line" />
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                        <div className="lg:col-span-6 rounded-[var(--radius-sm)] border border-border bg-card overflow-hidden">
+                          <div className="border-b border-border bg-muted/40 px-3 py-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                            Parsed fields
+                          </div>
+                          <dl className="divide-y divide-border font-mono text-xs">
+                            <div className="flex items-start justify-between gap-3 px-3 py-1.5">
+                              <dt className="text-muted-foreground shrink-0">@timestamp</dt>
+                              <dd className="text-foreground text-right break-all">{ev.utcStamp}</dd>
+                            </div>
+                            <div className="flex items-start justify-between gap-3 px-3 py-1.5">
+                              <dt className="text-muted-foreground shrink-0">@logStream</dt>
+                              <dd className="text-foreground text-right break-all">{ev.stream}</dd>
+                            </div>
+                            {ev.fields.map((f) => (
+                              <div
+                                key={`${ev.id}-kv-${f.key}`}
+                                className="flex items-start justify-between gap-3 px-3 py-1.5"
+                              >
+                                <dt className="text-muted-foreground shrink-0">{f.key}</dt>
+                                <dd
+                                  className={`text-right break-all ${
+                                    f.isError ? "text-destructive font-semibold" : "text-foreground"
+                                  }`}
+                                >
+                                  {f.value}
+                                </dd>
+                              </div>
+                            ))}
+                          </dl>
+                        </div>
+
+                        <div className="lg:col-span-6 flex flex-col rounded-[var(--radius-sm)] border border-border bg-card overflow-hidden">
+                          <div className="flex items-center justify-between border-b border-border bg-muted/40 px-3 py-1.5">
+                            <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                              Event JSON
+                            </span>
+                            <CopyButton
+                              value={JSON.stringify(ev.raw, null, 2)}
+                              label="Copy JSON"
+                            />
+                          </div>
+                          <pre className="p-3 font-mono text-[11px] leading-relaxed text-muted-foreground overflow-x-auto">
+                            {JSON.stringify(ev.raw, null, 2)}
+                          </pre>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
       )}
 
       <SlideOverDrawer
         open={Boolean(selectedEvent)}
         onClose={() => setSelectedEvent(null)}
-        title={selectedEvent?.action ?? "Event details"}
+        title={selectedEvent ? `[${selectedEvent.stream}] ${selectedEvent.action}` : "Event details"}
         subtitle={selectedEvent ? `${selectedEvent.actor} • ${selectedEvent.target}` : undefined}
       >
         {selectedEvent && (
           <div className="space-y-4">
-            <div className="flex items-center justify-between gap-3 border-b border-border pb-3">
-              <StatusPill
-                label={selectedEvent.result}
-                tone={resultTone(selectedEvent.result, selectedEvent.isFailure)}
-              />
-              <RelativeTime value={selectedEvent.timestamp} className="text-xs text-muted-foreground" />
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+              <div className="flex items-center gap-2">
+                <LevelTag level={selectedEvent.level} />
+                <StatusPill
+                  label={selectedEvent.result}
+                  tone={resultTone(selectedEvent.result, selectedEvent.isFailure)}
+                />
+              </div>
+              <span className="font-mono text-xs text-muted-foreground">
+                {selectedEvent.utcStamp}
+              </span>
             </div>
 
             <div className="space-y-1.5 text-sm">
-              <div className="text-xs font-medium text-muted-foreground">Summary</div>
-              <p className="text-foreground">{selectedEvent.summary}</p>
+              <div className="text-xs font-medium text-muted-foreground">Structured log line</div>
+              <div className="flex items-start justify-between gap-2 rounded-[var(--radius-md)] border border-border bg-background p-3">
+                <code className="font-mono text-xs text-foreground break-all">
+                  {selectedEvent.rawLogLine}
+                </code>
+                <CopyButton value={selectedEvent.rawLogLine} label="Copy log line" />
+              </div>
             </div>
 
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">Raw payload</span>
+                <span className="text-xs font-medium text-muted-foreground">Raw event JSON</span>
                 <CopyButton
                   value={JSON.stringify(selectedEvent.raw, null, 2)}
                   label="Copy JSON"
