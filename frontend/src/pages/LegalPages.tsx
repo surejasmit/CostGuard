@@ -42,11 +42,11 @@ export function PrivacyPage() {
       sections={[
         {
           heading: "1. Data We Collect",
-          body: "CostGuard stores your workspace email, name, hashed password (Argon2id), connected AWS account IDs, KMS-encrypted IAM role ARNs, KMS-encrypted ExternalIds, and scan metadata (resource IDs, tags, utilization aggregates, and monthly USD estimates).",
+          body: "Cloudora stores your workspace email, name, hashed password (Argon2id), connected AWS account IDs, KMS-encrypted IAM role ARNs, KMS-encrypted ExternalIds, and scan metadata (resource IDs, tags, utilization aggregates, and monthly USD estimates).",
         },
         {
-          heading: "2. What CostGuard Never Reads",
-          body: "CostGuard does not request IAM user access keys or secret keys. The CloudFormation template explicitly denies s3:GetObject, secretsmanager:GetSecretValue, ssm:GetParameter, and kms:Decrypt so customer data payloads remain unreadable.",
+          heading: "2. What Cloudora Never Reads",
+          body: "Cloudora does not request IAM user access keys or secret keys. The CloudFormation template explicitly denies s3:GetObject, secretsmanager:GetSecretValue, ssm:GetParameter, and kms:Decrypt so customer data payloads remain unreadable.",
         },
         {
           heading: "3. Session Cookies & Retention",
@@ -70,11 +70,11 @@ export function TermsPage() {
         },
         {
           heading: "2. Guardrails & Backups",
-          body: "CostGuard provides Dry-Run execution plans, 7-day grace periods, exclusion tags (costguard:ignore=true), and pre-delete EBS snapshots for supported actions. You remain responsible for verifying tag exclusions and backup policies before enabling AUTO mode.",
+          body: "Cloudora provides Dry-Run execution plans, 7-day grace periods, exclusion tags (costguard:ignore=true), and pre-delete EBS snapshots for supported actions. You remain responsible for verifying tag exclusions and backup policies before enabling AUTO mode.",
         },
         {
           heading: "3. Revocation",
-          body: "You may revoke CostGuard access at any time by deleting the CloudFormation stack or removing the CostGuard principal from your cross-account IAM role trust policy.",
+          body: "You may revoke Cloudora access at any time by deleting the CloudFormation stack or removing the Cloudora principal from your cross-account IAM role trust policy.",
         },
       ]}
     />

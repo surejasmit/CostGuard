@@ -41,11 +41,14 @@ export function BrandLogo({
     <span className="inline-flex items-center gap-2.5">
       <BrandMark size={size} animate={animate} tone={tone} replayToken={replayToken} />
       <span className="flex flex-col leading-tight">
-        <span className="font-bold text-base sm:text-lg tracking-[-0.03em] text-foreground">
-          Cost<span className="text-primary">Guard</span>
+        <span className="cg-font-display inline-flex items-baseline text-[17px] sm:text-[18px] font-bold tracking-[-0.035em] text-foreground select-none">
+          <span>Cloud</span>
+          <span className="font-extrabold tracking-[-0.02em] text-primary">ora</span>
         </span>
         {subtitle && (
-          <span className="text-[11px] font-medium text-muted-foreground">{subtitle}</span>
+          <span className="text-[11px] font-medium tracking-[0.01em] text-muted-foreground">
+            {subtitle}
+          </span>
         )}
       </span>
     </span>

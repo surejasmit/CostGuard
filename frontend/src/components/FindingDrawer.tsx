@@ -101,7 +101,7 @@ export function FindingDrawer({
         return apiRequest<RemediationJob>(`/remediations/${job.id}/approve`, {
           method: "POST",
           idempotencyKey: makeIdempotencyKey(),
-          body: JSON.stringify({ reason: "Approved in CostGuard review drawer" }),
+          body: JSON.stringify({ reason: "Approved in Cloudora review drawer" }),
         });
       }
       return job;

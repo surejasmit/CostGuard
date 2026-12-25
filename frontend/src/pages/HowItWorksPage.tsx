@@ -26,7 +26,7 @@ export function HowItWorksPage() {
               <span className="font-mono text-xs font-bold text-primary">STEP 01 · ONBOARDING</span>
               <h2 className="text-2xl font-bold text-foreground">Deploy a read-only IAM role</h2>
               <p className="text-sm text-muted-foreground leading-relaxed">
-                CostGuard generates a unique KMS-encrypted ExternalId for your workspace. You launch the CloudFormation template in AWS, which creates <code className="font-mono text-foreground">CostGuardScanRole</code> with read-only Describe and List permissions and explicit Deny guards on object payloads and secrets.
+                Cloudora generates a unique KMS-encrypted ExternalId for your workspace. You launch the CloudFormation template in AWS, which creates <code className="font-mono text-foreground">CostGuardScanRole</code> with read-only Describe and List permissions and explicit Deny guards on object payloads and secrets.
               </p>
             </div>
             <div className="lg:col-span-7">
@@ -41,7 +41,7 @@ export function HowItWorksPage() {
             <div className="lg:col-span-7 order-2 lg:order-1">
               <ProductScreenshot
                 stem="findings-2x"
-                alt="CostGuard Findings table showing filtered AWS resources, risk levels, and USD savings with demo data"
+                alt="Cloudora Findings table showing filtered AWS resources, risk levels, and USD savings with demo data"
               />
             </div>
             <div className="lg:col-span-5 space-y-3 order-1 lg:order-2">
@@ -64,7 +64,7 @@ export function HowItWorksPage() {
             <div className="lg:col-span-7">
               <ProductScreenshot
                 stem="approval-2x"
-                alt="CostGuard Remediation Queue showing pending approvals, failed IAM permission diagnostics, and rollback controls with demo data"
+                alt="Cloudora Remediation Queue showing pending approvals, failed IAM permission diagnostics, and rollback controls with demo data"
               />
             </div>
           </div>
@@ -73,7 +73,7 @@ export function HowItWorksPage() {
             <div className="lg:col-span-7 order-2 lg:order-1">
               <ProductScreenshot
                 stem="audit-log-2x"
-                alt="CostGuard Immutable Audit Log showing account connections, scans, policy edits, and remediations with demo data"
+                alt="Cloudora Immutable Audit Log showing account connections, scans, policy edits, and remediations with demo data"
               />
             </div>
             <div className="lg:col-span-5 space-y-3 order-1 lg:order-2">

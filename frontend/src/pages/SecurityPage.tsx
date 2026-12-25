@@ -53,7 +53,7 @@ export function SecurityPage() {
             Least-privilege IAM roles, ExternalId isolation, and backup-first writes
           </h1>
           <p className="mt-3 text-sm sm:text-base text-muted-foreground leading-relaxed">
-            CostGuard never requests IAM user access keys. Every AWS call runs over temporary 15-minute <code className="font-mono text-foreground">sts:AssumeRole</code> credentials bound to a customer-unique ExternalId.
+            Cloudora never requests IAM user access keys. Every AWS call runs over temporary 15-minute <code className="font-mono text-foreground">sts:AssumeRole</code> credentials bound to a customer-unique ExternalId.
           </p>
         </div>
       </section>
@@ -72,7 +72,7 @@ export function SecurityPage() {
               Exact IAM permission boundary
             </h2>
             <p className="text-sm text-muted-foreground mt-1">
-              Inspect every AWS API action CostGuard reads, what is explicitly denied, and what the optional remediation role covers.
+              Inspect every AWS API action Cloudora reads, what is explicitly denied, and what the optional remediation role covers.
             </p>
           </div>
 
@@ -123,7 +123,7 @@ export function SecurityPage() {
               <strong>Confused deputy mitigation:</strong> Every account connection generates a random 32-byte ExternalId encrypted with AWS KMS using an organization + account encryption context. Cross-account trust policies require <code className="font-mono text-foreground">sts:ExternalId</code> to match before AWS issues temporary credentials.
             </p>
             <p className="text-sm text-muted-foreground leading-relaxed">
-              <strong>Data retention:</strong> CostGuard stores resource IDs, ARNs, tags, utilization aggregates, and monthly USD math in PostgreSQL. S3 object contents, database rows, Secrets Manager values, and SSM parameters are never accessed.
+              <strong>Data retention:</strong> Cloudora stores resource IDs, ARNs, tags, utilization aggregates, and monthly USD math in PostgreSQL. S3 object contents, database rows, Secrets Manager values, and SSM parameters are never accessed.
             </p>
           </div>
           <div className="rounded-[var(--radius)] border border-border bg-card p-6 space-y-3">

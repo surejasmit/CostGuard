@@ -1,13 +1,13 @@
 export const COPY = {
   brand: {
-    name: "CostGuard",
+    name: "Cloudora",
     tagline: "AWS Cost Governance",
   },
   hero: {
     eyebrow: "Read-only STS role by default · Zero AWS keys stored",
     headline: "Find the AWS resources you forgot you were paying for.",
     subheadline:
-      "CostGuard connects with a read-only cross-account IAM role, prices idle resources from the AWS Price List API, and previews every cleanup with a dry run and backup snapshot before anything changes.",
+      "Cloudora connects with a read-only cross-account IAM role, prices idle resources from the AWS Price List API, and previews every cleanup with a dry run and backup snapshot before anything changes.",
     primaryCta: "Start for free",
     secondaryCta: "See how it works",
     trustPoints: [
@@ -19,7 +19,7 @@ export const COPY = {
   problem: {
     heading: "Idle infrastructure stays on your bill until someone audits every region.",
     summary:
-      "Detached EBS volumes linger after node drains, NAT gateways bill hourly with zero traffic, and aged snapshots outlive the instances that created them. CostGuard scans every enabled region in parallel and attributes each resource to its IAM creator or tag owner.",
+      "Detached EBS volumes linger after node drains, NAT gateways bill hourly with zero traffic, and aged snapshots outlive the instances that created them. Cloudora scans every enabled region in parallel and attributes each resource to its IAM creator or tag owner.",
   },
   howItWorks: [
     {
@@ -51,20 +51,20 @@ export const COPY = {
     "Sample evaluation tiers shown above. Self-hosted deployments and AWS Marketplace billing are configurable.",
   faq: [
     {
-      q: "Can CostGuard delete running production resources by mistake?",
+      q: "Can Cloudora delete running production resources by mistake?",
       a: "No. Newly connected accounts start in read-only scan mode. Remediation requires attaching a separate CostGuardRemediationRole, policies default to Notify-only, AUTO mode only permits low-risk actions after consecutive scans and a 7-day grace period, resources tagged costguard:ignore=true are skipped, and disk deletions take a snapshot first.",
     },
     {
-      q: "Which AWS permissions does CostGuard request?",
+      q: "Which AWS permissions does Cloudora request?",
       a: "Scanning uses Describe and List inventory permissions, CloudWatch metric reads, Resource Groups Tagging reads, CloudTrail LookupEvents, and optional Cost Explorer GetCostAndUsage. The CloudFormation template explicitly denies s3:GetObject, secretsmanager:GetSecretValue, ssm:GetParameter, and kms:Decrypt.",
     },
     {
       q: "How are AWS account credentials stored and isolated?",
-      a: "CostGuard does not accept or store AWS IAM access keys. Workers assume your cross-account role using sts:AssumeRole with a unique KMS-encrypted ExternalId to prevent confused-deputy access across tenants.",
+      a: "Cloudora does not accept or store AWS IAM access keys. Workers assume your cross-account role using sts:AssumeRole with a unique KMS-encrypted ExternalId to prevent confused-deputy access across tenants.",
     },
     {
       q: "How fast can we revoke access?",
-      a: "Immediately. Deleting the CostGuard CloudFormation stack or removing the trust policy principal terminates sts:AssumeRole access in seconds.",
+      a: "Immediately. Deleting the Cloudora CloudFormation stack or removing the trust policy principal terminates sts:AssumeRole access in seconds.",
     },
   ],
   onboarding: {

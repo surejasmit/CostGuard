@@ -33,15 +33,15 @@ const DOC_ARTICLES: DocArticle[] = [
       "Connect an AWS account using a least-privilege IAM role and a workspace-unique ExternalId.",
     screenshot: {
       stem: "onboarding-2x",
-      alt: "CostGuard AWS Account Connections screen with CloudFormation onboarding steps",
-      caption: "Step-by-step CloudFormation onboarding in CostGuard (Demo data).",
+      alt: "Cloudora AWS Account Connections screen with CloudFormation onboarding steps",
+      caption: "Step-by-step CloudFormation onboarding in Cloudora (Demo data).",
     },
     sections: [
       {
         id: "overview",
         heading: "1. Generate an ExternalId",
         body: [
-          "Open AWS Accounts in CostGuard, enter a label such as payments-staging, and generate a unique ExternalId. CostGuard encrypts the ExternalId with AWS KMS before persisting it.",
+          "Open AWS Accounts in Cloudora, enter a label such as payments-staging, and generate a unique ExternalId. Cloudora encrypts the ExternalId with AWS KMS before persisting it.",
           "By default, only CostGuardScanRole (read-only) is created. Leave Include optional Remediation Role unchecked until your team is ready to approve writes.",
         ],
       },
@@ -67,7 +67,7 @@ const DOC_ARTICLES: DocArticle[] = [
         id: "verify-role",
         heading: "3. Verify sts:AssumeRole",
         body: [
-          "Copy the CostGuardScanRole output ARN from CloudFormation and paste it into Step 3 in CostGuard. The API executes sts:AssumeRole with your ExternalId, stores no access keys, and marks the account connected.",
+          "Copy the CostGuardScanRole output ARN from CloudFormation and paste it into Step 3 in Cloudora. The API executes sts:AssumeRole with your ExternalId, stores no access keys, and marks the account connected.",
         ],
       },
     ],
@@ -121,7 +121,7 @@ const DOC_ARTICLES: DocArticle[] = [
         id: "explicit-deny",
         heading: "Explicit Deny Guardrails",
         body: [
-          "To guarantee CostGuard never reads customer payloads or secrets even if broad managed policies exist, the stack enforces an explicit Deny:",
+          "To guarantee Cloudora never reads customer payloads or secrets even if broad managed policies exist, the stack enforces an explicit Deny:",
         ],
         code: {
           lang: "json",
@@ -156,7 +156,7 @@ const DOC_ARTICLES: DocArticle[] = [
       "How policies, grace periods, exclusion tags, EBS snapshots, and rollbacks prevent accidental outages.",
     screenshot: {
       stem: "dry-run-2x",
-      alt: "Dry-Run Execution Preview modal in CostGuard",
+      alt: "Dry-Run Execution Preview modal in Cloudora",
       caption: "Dry-Run modal displaying policy outcome and planned AWS operations (Demo data).",
     },
     sections: [
@@ -209,7 +209,7 @@ const DOC_ARTICLES: DocArticle[] = [
         id: "cost-explorer",
         heading: "Cost Explorer Reconciliation",
         body: [
-          "When Cost Explorer reconciliation is enabled and your Owner cost-allocation tag is activated in AWS Billing, CostGuard compares monthly Price List estimates against billed MTD figures.",
+          "When Cost Explorer reconciliation is enabled and your Owner cost-allocation tag is activated in AWS Billing, Cloudora compares monthly Price List estimates against billed MTD figures.",
         ],
       },
     ],

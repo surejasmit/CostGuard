@@ -96,7 +96,7 @@ export function VerifyEmailPage() {
   return (
     <AuthShell
       title="Verify your email address"
-      subtitle="Confirm your inbox, then sign in with your email and password to open your CostGuard dashboard."
+      subtitle="Confirm your inbox, then sign in with your email and password to open your Cloudora dashboard."
     >
       {status === "verifying" && (
         <div role="status" className="text-sm text-foreground py-4">

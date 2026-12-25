@@ -23,7 +23,7 @@ export function MarketingHeader() {
           to="/"
           onMouseEnter={() => setLogoReplay((n) => n + 1)}
           className="inline-flex items-center min-h-[40px]"
-          aria-label="CostGuard home"
+          aria-label="Cloudora home"
         >
           <BrandLogo size={30} animate replayToken={logoReplay} />
         </Link>
@@ -161,9 +161,9 @@ export function MarketingFooter() {
 
         <div className="mt-10 pt-6 border-t border-border text-xs text-muted-foreground space-y-2">
           <p>
-            AWS and Amazon Web Services are trademarks of Amazon.com, Inc. or its affiliates. CostGuard is an independent product and is not affiliated with or endorsed by Amazon.
+            AWS and Amazon Web Services are trademarks of Amazon.com, Inc. or its affiliates. Cloudora is an independent product and is not affiliated with or endorsed by Amazon.
           </p>
-          <p>© {new Date().getFullYear()} CostGuard.</p>
+          <p>© {new Date().getFullYear()} Cloudora.</p>
         </div>
       </div>
     </footer>

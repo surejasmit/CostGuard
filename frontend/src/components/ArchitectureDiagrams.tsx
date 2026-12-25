@@ -39,7 +39,7 @@ export function SystemArchitectureDiagram() {
     <figure className="rounded-[var(--radius)] border border-border bg-card overflow-hidden">
       <img
         src={src}
-        alt="CostGuard platform architecture showing FastAPI, PostgreSQL, KMS, EventBridge, SQS workers, and customer AWS accounts"
+        alt="Cloudora platform architecture showing FastAPI, PostgreSQL, KMS, EventBridge, SQS workers, and customer AWS accounts"
         width={960}
         height={400}
         loading="lazy"

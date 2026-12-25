@@ -215,7 +215,7 @@ export function BillingPage() {
         const instance = new RazorpayCtor({
           key: sub.key_id,
           subscription_id: sub.subscription_id,
-          name: "CostGuard",
+          name: "Cloudora",
           description: sub.description,
           prefill: {
             name: sub.customer_name,
@@ -293,7 +293,7 @@ export function BillingPage() {
   return (
     <SettingsShell
       title="Settings"
-      description="Manage your CostGuard subscription, connected AWS account quota, and Razorpay billing."
+      description="Manage your Cloudora subscription, connected AWS account quota, and Razorpay billing."
     >
       {billingQuery.isError && (
         <NoticeBanner

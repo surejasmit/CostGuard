@@ -32,7 +32,7 @@ export function OnboardingPage() {
       <section className="cg-card p-5 space-y-3 text-sm">
         <h2 className="text-sm font-semibold text-foreground">How verification works</h2>
         <p className="text-muted-foreground leading-relaxed">
-          CostGuard connects with an AWS CloudFormation read-only IAM role scoped by a unique
+          Cloudora connects with an AWS CloudFormation read-only IAM role scoped by a unique
           External ID. Nothing is modified in your account until you approve a finding or enable an
           automatic policy rule.
         </p>

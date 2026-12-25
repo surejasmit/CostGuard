@@ -159,7 +159,7 @@ export function Layout() {
           onClick={onNavigate}
           onMouseEnter={() => setLogoReplay((n) => n + 1)}
           className="rounded-[var(--radius-sm)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-          aria-label="CostGuard Overview"
+          aria-label="Cloudora Overview"
         >
           {collapsed ? (
             <BrandMark size={28} animate replayToken={logoReplay} />

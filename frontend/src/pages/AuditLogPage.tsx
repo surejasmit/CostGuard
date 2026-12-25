@@ -139,7 +139,7 @@ export function AuditLogPage() {
           description={
             deferredAction
               ? `No audit events match action "${deferredAction}".`
-              : "Actions performed in CostGuard will be recorded here."
+              : "Actions performed in Cloudora will be recorded here."
           }
           action={
             deferredAction ? (

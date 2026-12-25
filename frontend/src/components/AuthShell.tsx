@@ -20,7 +20,7 @@ export function AuthShell({
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground">
       <header className="px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4 w-full border-b border-border">
-        <NavLink to="/" className="inline-flex items-center" aria-label="CostGuard home">
+        <NavLink to="/" className="inline-flex items-center" aria-label="Cloudora home">
           <BrandLogo size={30} />
         </NavLink>
         <nav aria-label="Authentication navigation" className="inline-flex items-center gap-1.5 sm:gap-2 shrink-0">
@@ -51,7 +51,7 @@ export function AuthShell({
       <main className="flex-1 flex items-center justify-center px-4 sm:px-6 lg:px-8 py-8">
         <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
           <aside
-            aria-label="CostGuard security guarantees"
+            aria-label="Cloudora security guarantees"
             className="lg:col-span-5 cg-card overflow-hidden flex flex-col justify-between border-border"
           >
             <div>

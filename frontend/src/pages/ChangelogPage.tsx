@@ -44,7 +44,7 @@ export function ChangelogPage() {
             Release notes
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Dated product, scanner, security, and performance updates shipped to CostGuard.
+            Dated product, scanner, security, and performance updates shipped to Cloudora.
           </p>
         </header>
 

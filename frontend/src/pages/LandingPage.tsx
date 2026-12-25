@@ -241,7 +241,7 @@ export function LandingPage() {
           >
             <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 space-y-16">
               <div className="max-w-2xl">
-                <p className="cg-eyebrow">How CostGuard Works</p>
+                <p className="cg-eyebrow">How Cloudora Works</p>
                 <h2
                   id="how-heading"
                   className="cg-font-display mt-2 text-2xl sm:text-4xl font-bold tracking-tight text-foreground"
@@ -276,7 +276,7 @@ export function LandingPage() {
                   <ProductScreenshot
                     stem="onboarding-2x"
                     focusCrop="accounts"
-                    alt="CostGuard AWS Account Connections screen showing CloudFormation ExternalId verification and connected demo accounts"
+                    alt="Cloudora AWS Account Connections screen showing CloudFormation ExternalId verification and connected demo accounts"
                     caption="AWS Account Connections: read-only mode vs. optional remediation role status."
                   />
                 </div>
@@ -288,7 +288,7 @@ export function LandingPage() {
                   <ProductScreenshot
                     stem="dry-run-2x"
                     focusCrop="drawer"
-                    alt="CostGuard Dry-Run Execution Preview modal showing policy outcome and planned AWS operations on demo data"
+                    alt="Cloudora Dry-Run Execution Preview modal showing policy outcome and planned AWS operations on demo data"
                     caption="Dry-Run Execution Preview: evaluates grace days, exclusion tags, and rollback support before touching AWS."
                   />
                 </div>
@@ -319,7 +319,7 @@ export function LandingPage() {
                     Route cleanups to the IAM owner who launched the resource
                   </h3>
                   <p className="text-sm text-muted-foreground leading-relaxed">
-                    CostGuard maps each resource to its owner using tag keys first (<code className="font-mono text-foreground">Owner</code>, <code className="font-mono text-foreground">Team</code>, <code className="font-mono text-foreground">CreatedBy</code>) and falls back to CloudTrail <code className="font-mono text-foreground">LookupEvents</code>, clearly labeling unattributed spend instead of guessing.
+                    Cloudora maps each resource to its owner using tag keys first (<code className="font-mono text-foreground">Owner</code>, <code className="font-mono text-foreground">Team</code>, <code className="font-mono text-foreground">CreatedBy</code>) and falls back to CloudTrail <code className="font-mono text-foreground">LookupEvents</code>, clearly labeling unattributed spend instead of guessing.
                   </p>
                   <div className="pt-1 flex flex-wrap items-center gap-4 text-xs">
                     <Link to="/how-it-works" className="font-semibold text-primary hover:underline">
@@ -338,7 +338,7 @@ export function LandingPage() {
                   <ProductScreenshot
                     stem="owners-2x"
                     focusCrop="owners"
-                    alt="CostGuard Cost by Owner view showing per-owner spend, waste breakdown charts, and attribution quality using demo data"
+                    alt="Cloudora Cost by Owner view showing per-owner spend, waste breakdown charts, and attribution quality using demo data"
                     caption="Cost by Owner: estimated spend vs. flagged waste, attribution confidence, and alias mapping."
                   />
                 </div>

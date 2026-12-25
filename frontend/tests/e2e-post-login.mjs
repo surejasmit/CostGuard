@@ -418,16 +418,16 @@ async function run() {
       route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ detail: "Expired" }) }),
     );
     await page.locator('aside a[href="/findings"]').click();
-    await page.waitForURL("**/signin**", { timeout: 10000 });
+    await page.waitForURL("**/signin?next=%2Ffindings", { timeout: 10000 });
     await page.unroute("**/api/v1/auth/refresh");
     await page.unroute("**/api/v1/findings**");
     allowSessionExpiry401 = false;
 
-    // 12. Owner Re-login -> Sign Out -> Browser Back Button stays logged out
+    // 12. Owner Re-login returns to ?next=/findings -> Sign Out -> Browser Back Button stays logged out
     await page.fill('input[type="email"]', "demo@costguard.dev");
     await page.fill('input[type="password"]', "DemoUser#2026!");
     await page.click('button[type="submit"]');
-    await page.waitForURL("**/dashboard", { timeout: 15000 });
+    await page.waitForURL("**/findings", { timeout: 15000 });
     await page.locator('button[aria-haspopup="menu"]').click();
     await page.locator('button[role="menuitem"]:has-text("Sign Out")').click();
     await page.waitForURL("**/signin**", { timeout: 10000 });

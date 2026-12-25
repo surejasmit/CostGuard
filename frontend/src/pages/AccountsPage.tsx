@@ -155,7 +155,7 @@ export function AccountsPage() {
       } else {
         setWizardErr(
           res.error_message ||
-            "STS AssumeRole failed. Confirm the External ID matches and the trust policy points to CostGuard.",
+            "STS AssumeRole failed. Confirm the External ID matches and the trust policy points to Cloudora.",
         );
       }
       void qc.invalidateQueries({ queryKey: queryKeys.accounts });
@@ -380,7 +380,7 @@ export function AccountsPage() {
                   />
                   <span>
                     Include an optional remediation role in the template so you can approve 1-click
-                    fixes later. Leaving this off keeps CostGuard strictly read-only.
+                    fixes later. Leaving this off keeps Cloudora strictly read-only.
                   </span>
                 </label>
               </details>
@@ -713,7 +713,7 @@ export function AccountsPage() {
       <ConfirmDialog
         open={Boolean(deleteTarget)}
         title={`Disconnect ${deleteTarget?.name ?? "account"}?`}
-        description="Removes the account record from CostGuard. You can also delete the IAM role Stack in AWS CloudFormation anytime."
+        description="Removes the account record from Cloudora. You can also delete the IAM role Stack in AWS CloudFormation anytime."
         confirmLabel="Disconnect account"
         confirmVariant="danger"
         loading={deleteMutation.isPending}

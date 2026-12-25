@@ -112,7 +112,7 @@ export function SignupPage() {
 
   return (
     <AuthShell
-      title="Create your CostGuard workspace"
+      title="Create your Cloudora workspace"
       subtitle="Start scanning AWS waste safely in minutes. No credit card or AWS keys required."
     >
       {submitError && (
@@ -310,7 +310,7 @@ export function SignupPage() {
               className="mt-0.5 h-4 w-4 rounded accent-primary"
             />
             <span>
-              I understand CostGuard connects via cross-account IAM roles and requires explicit confirmation before destructive remediation actions.
+              I understand Cloudora connects via cross-account IAM roles and requires explicit confirmation before destructive remediation actions.
             </span>
           </label>
           {touched.terms && fieldErrors.terms && (

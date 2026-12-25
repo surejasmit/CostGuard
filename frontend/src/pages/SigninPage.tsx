@@ -65,7 +65,7 @@ export function SigninPage() {
     setSubmitting(true);
     try {
       await login(email.trim(), password, rememberMe);
-      toast.success("Signed in to CostGuard");
+      toast.success("Signed in to Cloudora");
       navigate(nextTarget, { replace: true });
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Invalid email or password";
@@ -206,7 +206,7 @@ export function SigninPage() {
         </Button>
 
         <p className="text-center text-xs text-muted-foreground pt-1">
-          New to CostGuard?{" "}
+          New to Cloudora?{" "}
           <Link
             to={`/signup${nextTarget !== "/dashboard" ? `?next=${encodeURIComponent(nextTarget)}` : ""}`}
             className="font-semibold text-primary hover:underline"
