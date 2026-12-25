@@ -54,6 +54,16 @@ def _normalize_path(request: Request) -> str:
     return request.url.path
 
 
+_HEAVY_CRYPTO_OR_PROBE_PATHS = frozenset(
+    {
+        "/api/v1/health/ready",
+        "/api/v1/auth/login",
+        "/api/v1/auth/register",
+        "/api/v1/auth/reset-password",
+    }
+)
+
+
 class PrometheusMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next) -> Response:
         start = time.perf_counter()
@@ -61,7 +71,8 @@ class PrometheusMiddleware(BaseHTTPMiddleware):
         elapsed = time.perf_counter() - start
         path = _normalize_path(request)
         if path != "/metrics":
-            if elapsed > 0.5:
+            slow_threshold_s = 2.0 if path in _HEAVY_CRYPTO_OR_PROBE_PATHS else 0.5
+            if elapsed > slow_threshold_s:
                 logger.warning(
                     "Slow HTTP request (%.1fms): %s %s", elapsed * 1000, request.method, path
                 )

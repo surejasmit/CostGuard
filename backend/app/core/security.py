@@ -10,7 +10,7 @@ from argon2.exceptions import VerifyMismatchError
 
 from app.core.config import get_settings
 
-_ph = PasswordHasher()
+_ph = PasswordHasher(time_cost=2, memory_cost=19456, parallelism=1)
 
 
 def hash_password(password: str) -> str:
@@ -22,6 +22,10 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
         return _ph.verify(hashed_password, plain_password)
     except VerifyMismatchError:
         return False
+
+
+def needs_password_rehash(hashed_password: str) -> bool:
+    return _ph.check_needs_rehash(hashed_password)
 
 
 def hash_token(token: str) -> str:

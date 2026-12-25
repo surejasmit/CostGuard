@@ -51,7 +51,9 @@ def _after_cursor_execute(conn, cursor, statement, parameters, context, executem
             logger.warning("Slow SQL query (%.1fms): %s", elapsed_ms, compact_sql)
 
 
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+SessionLocal = sessionmaker(
+    autocommit=False, autoflush=False, expire_on_commit=False, bind=engine
+)
 
 
 def get_db() -> Generator[Session, None, None]:

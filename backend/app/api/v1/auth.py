@@ -31,6 +31,7 @@ from app.core.security import (
     decode_token,
     hash_password,
     hash_token,
+    needs_password_rehash,
     verify_password,
 )
 from app.db.session import get_db
@@ -237,7 +238,8 @@ def register(
         details={"email": normalized_email},
     )
     db.commit()
-    db.refresh(user)
+    if db.expire_on_commit:
+        db.refresh(user)
     verify_url = f"{settings.FRONTEND_BASE_URL}/verify-email?token={raw_verify_token}"
     user_id = user.id
     user_email = user.email
@@ -317,6 +319,8 @@ def login(
 
     user.failed_login_attempts = 0
     user.locked_until = None
+    if needs_password_rehash(user.hashed_password):
+        user.hashed_password = hash_password(payload.password)
     tokens = _issue_tokens_for_user(db, user)
     record_audit_event(
         db,
@@ -327,7 +331,8 @@ def login(
         target_id=str(user.id),
     )
     db.commit()
-    db.refresh(user)
+    if db.expire_on_commit:
+        db.refresh(user)
     user_id = user.id
     db.expunge(user)
     api_cache.set(f"user_auth:{user_id}", user, ttl_seconds=45.0)
