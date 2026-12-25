@@ -430,11 +430,28 @@ export function AccountsPage() {
                   Launch CloudFormation Stack
                   <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                 </a>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => {
+                    void navigator.clipboard
+                      .writeText(onboarding.launch_stack_url)
+                      .then(() => toast.success("CloudFormation launch URL copied"))
+                      .catch(() => toast.error("Could not copy URL"));
+                  }}
+                >
+                  Copy stack link
+                </Button>
                 <Button type="button" variant="secondary" onClick={() => setStep(3)}>
                   I created the stack — Verify Role ARN
                   <ChevronRight className="h-4 w-4" aria-hidden="true" />
                 </Button>
               </div>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                Open this link while signed in to the target AWS account. If this browser is already
+                signed in to a different AWS account, copy the link into an Incognito window or send
+                it to that account&apos;s owner.
+              </p>
             </div>
           )}
 

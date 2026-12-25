@@ -37,8 +37,8 @@ def build_launch_stack_url(external_id: str, enable_remediation: bool = False) -
         "param_EnableRemediationRole": "true" if enable_remediation else "false",
     }
     return (
-        f"https://console.aws.amazon.com/cloudformation/home?region={settings.AWS_REGION}"
-        f"#/stacks/create/review?{urlencode(params)}"
+        f"https://{settings.AWS_REGION}.console.aws.amazon.com/cloudformation/home"
+        f"?region={settings.AWS_REGION}#/stacks/create/review?{urlencode(params)}"
     )
 
 

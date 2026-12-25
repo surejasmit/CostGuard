@@ -310,6 +310,26 @@
   outline-offset: 2px;
 }
 
+.cg-btn-primary {
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+  border: 1px solid var(--primary);
+  border-radius: 9999px;
+  min-height: 40px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: var(--primary-shadow);
+  transition: opacity 150ms ease, transform 150ms ease;
+}
+
+.cg-btn-primary:hover:not(:disabled) {
+  opacity: 0.92;
+}
+
+.cg-btn-primary:active:not(:disabled) {
+  opacity: 0.84;
+}
+
 .cg-validated:not(input[type="range"]):is(:user-invalid, .user-invalid-fallback) {
   border-color: var(--destructive);
 }

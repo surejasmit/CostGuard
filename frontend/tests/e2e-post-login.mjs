@@ -278,6 +278,24 @@ async function run() {
     assert.equal(await step2Btn.isDisabled(), false, "Step 2 button should enable for non-empty label");
     await step2Btn.click();
     await page.locator('text=Step 2 of 3').waitFor({ state: "visible", timeout: 5000 });
+    await page.locator('[aria-label="Switch theme"], button[aria-label*="theme"], [role="button"]').first().click();
+    await page.waitForTimeout(150);
+    const launchBtn = page.locator('a:has-text("Launch CloudFormation Stack")');
+    await launchBtn.waitFor({ state: "visible", timeout: 5000 });
+    const launchCheck = await launchBtn.evaluate((el) => {
+      const st = getComputedStyle(el);
+      return {
+        bg: st.backgroundColor,
+        color: st.color,
+        href: el.getAttribute("href") || "",
+      };
+    });
+    assert(launchCheck.bg !== "rgba(0, 0, 0, 0)" && launchCheck.bg !== launchCheck.color, `Launch Stack button must have solid contrasting background, got bg=${launchCheck.bg} color=${launchCheck.color}`);
+    assert(launchCheck.href.includes(".console.aws.amazon.com/cloudformation/home"), `Expected regional AWS CloudFormation console URL, got ${launchCheck.href}`);
+    assert(launchCheck.href.includes("param_ExternalId=cg-ext-"), "Expected auto-filled ExternalId in launch URL");
+    await shot(page, "after-accounts-step2-light.png");
+    await page.locator('[aria-label="Switch theme"], button[aria-label*="theme"], [role="button"]').first().click();
+    await page.waitForTimeout(100);
     await page.getByRole("button", { name: "Cancel", exact: true }).click();
     await page.locator('button:has-text("Verify role")').first().waitFor({ state: "visible", timeout: 5000 });
     await shot(page, "after-accounts-1440.png");
