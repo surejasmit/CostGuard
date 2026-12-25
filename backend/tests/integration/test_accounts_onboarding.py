@@ -67,6 +67,13 @@ def test_account_onboarding_connect_verify_and_audit(
     assert init_data["status"] == "pending"
     assert "param_ExternalId=" in init_data["launch_stack_url"]
 
+    # Resuming onboarding for pending account returns same ExternalId
+    resume_resp = client.get(f"/api/v1/accounts/{account_id}/onboarding", headers=headers)
+    assert resume_resp.status_code == 200, resume_resp.text
+    resume_data = resume_resp.json()
+    assert resume_data["external_id"] == external_id
+    assert resume_data["account_id"] == account_id
+
     # Ensure ExternalId and RoleARN are stored KMS-encrypted, never plaintext
     import uuid
 

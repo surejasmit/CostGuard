@@ -53,6 +53,7 @@ export function AccountsPage() {
   const [wizardErr, setWizardErr] = useState<string | null>(null);
 
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [resumingId, setResumingId] = useState<string | null>(null);
   const [activeScanId, setActiveScanId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<AwsAccount | null>(null);
   const [remSetup, setRemSetup] = useState<RemediationSetupResponse | null>(null);
@@ -194,6 +195,9 @@ export function AccountsPage() {
       else toast.error(res.error_message || "Verification failed");
       void qc.invalidateQueries({ queryKey: queryKeys.accounts });
     },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "Could not verify IAM role");
+    },
   });
 
   const scanMutation = useMutation({
@@ -257,12 +261,35 @@ export function AccountsPage() {
     }
   };
 
+  const resumeSetup = async (acct: AwsAccount, targetStep: 2 | 3 = 2) => {
+    setResumingId(acct.id);
+    try {
+      const res = await apiRequest<OnboardingInitResponse>(
+        `/accounts/${acct.id}/onboarding?enable_remediation=${acct.has_remediation_role ? "true" : "false"}`,
+      );
+      setOnboarding(res);
+      setEnableRem(acct.has_remediation_role);
+      setRoleArn(acct.role_arn ?? "");
+      setRemRoleArn("");
+      setWizardErr(null);
+      setStep(targetStep);
+      setWizardOpen(true);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not resume account setup");
+    } finally {
+      setResumingId(null);
+    }
+  };
+
   const accounts = accountsQuery.data ?? [];
   const { data: billing } = useBilling();
   const atAccountLimit = Boolean(
     billing && billing.account_limit !== null && billing.accounts_used >= billing.account_limit,
   );
-  const showWizard = !atAccountLimit && (wizardOpen || (accounts.length === 0 && !accountsQuery.isLoading));
+  const showWizard = wizardOpen
+    ? Boolean(onboarding) || !atAccountLimit
+    : accounts.length === 0 && !accountsQuery.isLoading && !atAccountLimit;
   const roleValid = ROLE_ARN_REGEX.test(roleArn.trim());
 
   return (
@@ -280,7 +307,12 @@ export function AccountsPage() {
             type="button"
             variant="primary"
             onClick={() => {
-              setStep(onboarding ? step : 1);
+              setOnboarding(null);
+              setRoleArn("");
+              setRemRoleArn("");
+              setEnableRem(false);
+              setWizardErr(null);
+              setStep(1);
               setWizardOpen(true);
             }}
           >
@@ -460,6 +492,10 @@ export function AccountsPage() {
               }}
               className="space-y-4 max-w-xl"
             >
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] border border-border bg-background px-3 py-2 text-xs">
+                <span className="text-muted-foreground">Target workspace label</span>
+                <span className="font-medium text-foreground">{onboarding.name}</span>
+              </div>
               <div>
                 <label htmlFor="role-arn" className="block text-xs font-medium text-foreground mb-1">
                   Read-Only Role ARN (from CloudFormation Outputs tab)
@@ -512,7 +548,7 @@ export function AccountsPage() {
       {accountsQuery.isLoading ? (
         <div className="cg-card p-6 h-32 cg-skeleton-shimmer" />
       ) : accounts.length === 0 ? null : (
-        <div className="cg-card overflow-hidden">
+        <div className={openMenuId ? "cg-card" : "cg-card overflow-hidden"}>
           <div className="cg-table-wrap">
             <table className="cg-table cg-table-responsive">
               <thead>
@@ -525,7 +561,10 @@ export function AccountsPage() {
                 </tr>
               </thead>
               <tbody>
-                {accounts.map((acct) => (
+                {accounts.map((acct, idx) => {
+                  const isInSetupWizard = showWizard && onboarding?.account_id === acct.id;
+                  const flipMenuUp = accounts.length > 1 && idx === accounts.length - 1;
+                  return (
                   <tr key={acct.id}>
                     <th scope="row" data-label="Account" className="text-left font-normal">
                       <div className="min-w-0">
@@ -534,11 +573,17 @@ export function AccountsPage() {
                           {acct.name.includes("(Demo data)") && <DemoDataLabel />}
                         </div>
                         <div className="mt-0.5 flex flex-wrap items-center justify-end sm:justify-start gap-1.5 text-xs text-muted-foreground font-mono">
-                          <span>{acct.aws_account_id ?? "Pending verification"}</span>
+                          <span>
+                            {acct.aws_account_id ??
+                              (acct.role_arn ? "Pending verification" : "Awaiting Role ARN (Step 2/3)")}
+                          </span>
                           {acct.aws_account_id && (
                             <CopyButton value={acct.aws_account_id} label="Copy AWS Account ID" />
                           )}
                         </div>
+                        {acct.last_error && acct.status !== "connected" && (
+                          <p className="mt-1 text-xs text-destructive break-words">{acct.last_error}</p>
+                        )}
                       </div>
                     </th>
 
@@ -571,7 +616,31 @@ export function AccountsPage() {
                             Scan now
                           </Button>
                         )}
-                        {canAct && acct.status !== "connected" && (
+                        {canAct && acct.status !== "connected" && !acct.role_arn && (
+                          isInSetupWizard ? (
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => setStep(3)}
+                            >
+                              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                              {step === 3 ? "Finishing above" : "Enter Role ARN"}
+                            </Button>
+                          ) : (
+                            <Button
+                              type="button"
+                              variant="primary"
+                              size="sm"
+                              loading={resumingId === acct.id}
+                              onClick={() => void resumeSetup(acct, 2)}
+                            >
+                              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                              Continue setup
+                            </Button>
+                          )
+                        )}
+                        {canAct && acct.status !== "connected" && acct.role_arn && (
                           <Button
                             type="button"
                             variant="primary"
@@ -599,17 +668,46 @@ export function AccountsPage() {
                             </button>
 
                             {openMenuId === acct.id && (
-                              <div className="absolute right-0 top-9 z-20 w-48 rounded-[var(--radius-md)] border border-border bg-popover p-1 text-left shadow-lg">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setOpenMenuId(null);
-                                    verifyMutation.mutate(acct.id);
-                                  }}
-                                  className="w-full text-left rounded-[var(--radius-sm)] px-2.5 py-1.5 text-xs text-foreground hover:bg-muted cursor-pointer"
-                                >
-                                  Re-verify IAM role
-                                </button>
+                              <div
+                                className={`absolute right-0 ${
+                                  flipMenuUp ? "bottom-9" : "top-9"
+                                } z-20 w-48 rounded-[var(--radius-md)] border border-border bg-popover p-1 text-left shadow-lg`}
+                              >
+                                {acct.role_arn ? (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setOpenMenuId(null);
+                                        verifyMutation.mutate(acct.id);
+                                      }}
+                                      className="w-full text-left rounded-[var(--radius-sm)] px-2.5 py-1.5 text-xs text-foreground hover:bg-muted cursor-pointer"
+                                    >
+                                      Re-verify IAM role
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setOpenMenuId(null);
+                                        void resumeSetup(acct, 3);
+                                      }}
+                                      className="w-full text-left rounded-[var(--radius-sm)] px-2.5 py-1.5 text-xs text-foreground hover:bg-muted cursor-pointer"
+                                    >
+                                      Update Role ARN
+                                    </button>
+                                  </>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setOpenMenuId(null);
+                                      void resumeSetup(acct, 2);
+                                    }}
+                                    className="w-full text-left rounded-[var(--radius-sm)] px-2.5 py-1.5 text-xs text-foreground hover:bg-muted cursor-pointer"
+                                  >
+                                    Continue setup
+                                  </button>
+                                )}
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -644,7 +742,8 @@ export function AccountsPage() {
                       </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>

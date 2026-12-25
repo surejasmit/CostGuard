@@ -231,6 +231,33 @@ def initiate_onboarding(
     )
 
 
+@router.get("/{account_id}/onboarding", response_model=OnboardingInitResponse)
+def resume_onboarding(
+    account_id: uuid.UUID,
+    enable_remediation: bool = False,
+    current_user: User = Depends(require_roles(UserRole.OWNER, UserRole.ADMIN)),
+    db: Session = Depends(get_db),
+    kms: KmsEncryptionService = Depends(get_kms_service),
+) -> OnboardingInitResponse:
+    """Return External ID and Launch Stack link to resume setup for an existing account."""
+    account = _get_org_account(db, current_user.org_id, account_id)
+    settings = get_settings()
+    ctx = _kms_context(account.org_id, account.id)
+    external_id = kms.decrypt(account.external_id_encrypted, context=ctx)
+    return OnboardingInitResponse(
+        account_id=account.id,
+        name=account.name,
+        external_id=external_id,
+        launch_stack_url=build_launch_stack_url(
+            external_id=external_id,
+            enable_remediation=enable_remediation,
+        ),
+        template_url=settings.CFN_TEMPLATE_S3_URL,
+        platform_principal_arn=settings.COSTGUARD_PLATFORM_PRINCIPAL_ARN,
+        status=account.status,
+    )
+
+
 @router.post("/{account_id}/connect", response_model=VerifyAccountResponse)
 @limiter.limit("20/minute")
 def connect_account(

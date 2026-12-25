@@ -298,7 +298,14 @@ async function run() {
     await page.locator('[aria-label="Switch theme"], button[aria-label*="theme"], [role="button"]').first().click();
     await page.waitForTimeout(100);
     await page.getByRole("button", { name: "Cancel", exact: true }).click();
-    await page.locator('button:has-text("Verify role")').first().waitFor({ state: "visible", timeout: 5000 });
+    const continueBtn = page.getByRole("button", { name: "Continue setup", exact: true }).first();
+    await continueBtn.waitFor({ state: "visible", timeout: 5000 });
+    await continueBtn.click();
+    await page.locator('text=Step 2 of 3').waitFor({ state: "visible", timeout: 5000 });
+    await page.getByRole("button", { name: "Enter Role ARN", exact: true }).click();
+    await page.locator('text=Step 3 of 3').waitFor({ state: "visible", timeout: 5000 });
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await continueBtn.waitFor({ state: "visible", timeout: 5000 });
     await shot(page, "after-accounts-1440.png");
 
     // 3. Visit every authenticated route cleanly
