@@ -173,7 +173,7 @@ export function ParallaxScrolling({
   titlePrefix = "Find the AWS resources you forgot you were",
   titleHighlight = "paying for.",
   subtitle = "CostGuard connects with a read-only cross-account IAM role, prices idle resources from the AWS Price List API, and previews every cleanup with a dry run and backup snapshot.",
-  primaryCtaLabel = "Start saving free",
+  primaryCtaLabel = "Start for free",
   primaryCtaTo = "/signup",
   onPrimaryCtaClick,
   secondaryCtaLabel = "See how it works",

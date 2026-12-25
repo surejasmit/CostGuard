@@ -203,8 +203,8 @@
   font-weight: 600;
   cursor: pointer;
   color: var(--foreground);
-  background-color: var(--card);
-  border: 1px solid var(--input);
+  background-color: color-mix(in srgb, var(--foreground) 6%, transparent);
+  border: 1px solid color-mix(in srgb, var(--foreground) 50%, transparent);
   transition:
     transform 150ms ease,
     background-color 150ms ease,
@@ -212,9 +212,9 @@
 }
 
 .parallax__ghost-cta:hover {
-  background-color: var(--accent);
-  border-color: var(--primary);
-  color: var(--accent-foreground);
+  background-color: color-mix(in srgb, var(--foreground) 14%, transparent);
+  border-color: var(--foreground);
+  color: var(--foreground);
 }
 
 .parallax__ghost-cta:active {

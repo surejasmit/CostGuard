@@ -69,7 +69,7 @@ export function Pricing({
 
   return (
     <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8">
-      <div className="flex flex-wrap items-end justify-between gap-6 border-b border-border pb-6">
+      <div className="border-b border-border pb-6">
         <div className="max-w-2xl">
           <p className="cg-eyebrow">{eyebrow}</p>
           <h2
@@ -80,60 +80,60 @@ export function Pricing({
           </h2>
           <p className="mt-2 text-sm text-muted-foreground">{description}</p>
         </div>
+      </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <div
-            role="group"
-            aria-label="Billing currency"
-            className="inline-flex items-center rounded-full border border-border bg-card p-0.5 text-xs font-semibold"
+      <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+        <div
+          role="group"
+          aria-label="Billing currency"
+          className="inline-flex items-center rounded-full border border-border bg-card p-0.5 text-xs font-semibold"
+        >
+          {(["INR", "USD"] as const).map((code) => (
+            <button
+              key={code}
+              type="button"
+              onClick={() => setCurrency(code)}
+              className={cn(
+                "rounded-full px-3 py-1 transition-colors cursor-pointer",
+                activeCurrency === code
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {code === "INR" ? "INR (₹)" : "USD ($)"}
+            </button>
+          ))}
+        </div>
+
+        <div className="inline-flex items-center gap-3 rounded-full border border-border bg-card px-4 py-1.5">
+          <span
+            className={cn(
+              "text-xs font-semibold transition-colors",
+              isMonthly ? "text-foreground" : "text-muted-foreground",
+            )}
           >
-            {(["INR", "USD"] as const).map((code) => (
-              <button
-                key={code}
-                type="button"
-                onClick={() => setCurrency(code)}
-                className={cn(
-                  "rounded-full px-3 py-1 transition-colors",
-                  activeCurrency === code
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {code === "INR" ? "INR (₹)" : "USD ($)"}
-              </button>
-            ))}
-          </div>
-
-          <div className="inline-flex items-center gap-3 rounded-full border border-border bg-card px-4 py-1.5">
-            <span
-              className={cn(
-                "text-xs font-semibold transition-colors",
-                isMonthly ? "text-foreground" : "text-muted-foreground",
-              )}
-            >
-              Monthly
-            </span>
-            <Label htmlFor={switchId} className="inline-flex items-center cursor-pointer">
-              <Switch
-                id={switchId}
-                checked={!isMonthly}
-                onCheckedChange={(checked) => setIsMonthly(!checked)}
-                aria-label="Annual billing"
-              />
-            </Label>
-            <span
-              className={cn(
-                "text-xs font-semibold transition-colors",
-                !isMonthly ? "text-foreground" : "text-muted-foreground",
-              )}
-            >
-              Annual <span className="text-primary font-bold">(-20%)</span>
-            </span>
-          </div>
+            Monthly
+          </span>
+          <Label htmlFor={switchId} className="inline-flex items-center cursor-pointer">
+            <Switch
+              id={switchId}
+              checked={!isMonthly}
+              onCheckedChange={(checked) => setIsMonthly(!checked)}
+              aria-label="Annual billing"
+            />
+          </Label>
+          <span
+            className={cn(
+              "text-xs font-semibold transition-colors",
+              !isMonthly ? "text-foreground" : "text-muted-foreground",
+            )}
+          >
+            Annual <span className="text-primary font-bold">(-20%)</span>
+          </span>
         </div>
       </div>
 
-      <div className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch">
+      <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch">
         {plans.map((plan) => {
           const monthlyVal = Number(
             activeCurrency === "USD" && plan.usdPrice !== undefined ? plan.usdPrice : plan.price,

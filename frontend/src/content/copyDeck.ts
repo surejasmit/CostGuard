@@ -8,7 +8,7 @@ export const COPY = {
     headline: "Find the AWS resources you forgot you were paying for.",
     subheadline:
       "CostGuard connects with a read-only cross-account IAM role, prices idle resources from the AWS Price List API, and previews every cleanup with a dry run and backup snapshot before anything changes.",
-    primaryCta: "Start saving free",
+    primaryCta: "Start for free",
     secondaryCta: "See how it works",
     trustPoints: [
       "Read-only by default",
@@ -42,13 +42,13 @@ export const COPY = {
     },
   ],
   estimator: {
-    badge: "Illustrative Estimate",
+    badge: "Savings Calculator",
     heading: "Estimate recoverable monthly AWS spend",
     assumption:
       "Illustrative planning range only: assumes typical unattached EBS storage, idle compute, and unassociated IP waste between 12% and 24% of monthly AWS spend. Connect a read-only role for measured figures.",
   },
   pricingNote:
-    "Sample evaluation tiers shown below. Self-hosted deployments and AWS Marketplace billing are configurable.",
+    "Sample evaluation tiers shown above. Self-hosted deployments and AWS Marketplace billing are configurable.",
   faq: [
     {
       q: "Can CostGuard delete running production resources by mistake?",

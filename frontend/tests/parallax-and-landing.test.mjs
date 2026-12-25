@@ -273,7 +273,7 @@ test("ParallaxScrolling keeps decorative SVG layers aria-hidden and renders clic
   );
 
   assert.match(html, /class="parallax__layers" aria-hidden="true"/);
-  assert.match(html, /Start saving free/);
+  assert.match(html, /Start for free/);
   assert.match(html, /See how it works/);
   assert.match(html, /<button type="button" class="parallax__primary-cta">/);
   assert.match(html, /Illustrative example/);

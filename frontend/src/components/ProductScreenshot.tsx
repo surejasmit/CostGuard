@@ -1,3 +1,17 @@
+const CROP_CONTAINER_CLASS: Record<"full" | "accounts" | "drawer" | "owners", string> = {
+  full: "bg-card",
+  accounts: "bg-card aspect-[16/8.2] overflow-hidden",
+  drawer: "bg-card aspect-[16/10.5] overflow-hidden",
+  owners: "bg-card aspect-[16/9.6] overflow-hidden",
+};
+
+const CROP_IMAGE_CLASS: Record<"full" | "accounts" | "drawer" | "owners", string> = {
+  full: "block w-full h-auto",
+  accounts: "block w-full h-full object-cover object-top scale-[1.20] origin-[100%_6%] brightness-[1.06] contrast-[1.05]",
+  drawer: "block w-full h-full object-cover scale-[1.18] origin-[98%_48%] brightness-[1.05] contrast-[1.04]",
+  owners: "block w-full h-full object-cover object-top scale-[1.20] origin-[92%_9%] brightness-[1.06] contrast-[1.05]",
+};
+
 export function ProductScreenshot({
   stem,
   alt,
@@ -5,6 +19,7 @@ export function ProductScreenshot({
   priority = false,
   width = 1440,
   height = 900,
+  focusCrop = "full",
   className = "",
 }: {
   stem:
@@ -20,6 +35,7 @@ export function ProductScreenshot({
   priority?: boolean;
   width?: number;
   height?: number;
+  focusCrop?: "full" | "accounts" | "drawer" | "owners";
   className?: string;
 }) {
   return (
@@ -34,17 +50,17 @@ export function ProductScreenshot({
           Demo data
         </span>
       </div>
-      <div className="bg-card">
+      <div className={CROP_CONTAINER_CLASS[focusCrop]}>
         <picture>
           <source
             type="image/avif"
             srcSet={`/screenshots/${stem}-800.avif 800w, /screenshots/${stem}-1440.avif 1440w`}
-            sizes="(max-width: 768px) 100vw, 900px"
+            sizes={focusCrop === "full" ? "(max-width: 768px) 100vw, 900px" : "(max-width: 768px) 100vw, 1200px"}
           />
           <source
             type="image/webp"
             srcSet={`/screenshots/${stem}-800.webp 800w, /screenshots/${stem}-1440.webp 1440w`}
-            sizes="(max-width: 768px) 100vw, 900px"
+            sizes={focusCrop === "full" ? "(max-width: 768px) 100vw, 900px" : "(max-width: 768px) 100vw, 1200px"}
           />
           <img
             src={`/screenshots/${stem}.webp`}
@@ -54,7 +70,7 @@ export function ProductScreenshot({
             loading={priority ? "eager" : "lazy"}
             {...(priority ? ({ fetchpriority: "high" } as Record<string, string>) : {})}
             decoding="async"
-            className="block w-full h-auto"
+            className={CROP_IMAGE_CLASS[focusCrop]}
           />
         </picture>
       </div>

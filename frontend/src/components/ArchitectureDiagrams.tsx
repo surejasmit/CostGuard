@@ -10,11 +10,11 @@ export function CrossAccountFlowDiagram() {
         decoding="async"
         className="block w-full h-auto"
       />
-      <figcaption className="px-4 py-2.5 border-t border-border text-[11px] text-muted-foreground flex flex-wrap items-center justify-between gap-2">
-        <span>
+      <figcaption className="px-4 py-2.5 border-t border-border text-[11px] text-muted-foreground space-y-1">
+        <p>
           Figure 1: Cross-account <code className="font-mono text-foreground">sts:AssumeRole</code> trust flow with per-account <code className="font-mono text-foreground">ExternalId</code>.
-        </span>
-        <span>AWS and Amazon Web Services are trademarks of Amazon.com, Inc.</span>
+        </p>
+        <p>AWS and Amazon Web Services are trademarks of Amazon.com, Inc.</p>
       </figcaption>
     </figure>
   );
@@ -32,11 +32,10 @@ export function SystemArchitectureDiagram() {
         decoding="async"
         className="block w-full h-auto"
       />
-      <figcaption className="px-4 py-2.5 border-t border-border text-[11px] text-muted-foreground flex flex-wrap items-center justify-between gap-2">
+      <figcaption className="px-4 py-2.5 border-t border-border text-[11px] text-muted-foreground">
         <span>
           Figure 2: Control plane, KMS envelope encryption, SQS job queues, and isolated worker processes.
         </span>
-        <span>AWS and Amazon Web Services are trademarks of Amazon.com, Inc.</span>
       </figcaption>
     </figure>
   );

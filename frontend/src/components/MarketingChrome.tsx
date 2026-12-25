@@ -56,7 +56,7 @@ export function MarketingHeader() {
             to="/signup"
             className="inline-flex items-center min-h-[36px] px-4 rounded-full text-[13px] font-semibold bg-primary text-primary-foreground hover:opacity-90 transition-opacity whitespace-nowrap"
           >
-            Start saving free
+            Start for free
           </Link>
         </div>
 
@@ -158,18 +158,7 @@ export function MarketingFooter() {
           <p>
             AWS and Amazon Web Services are trademarks of Amazon.com, Inc. or its affiliates. CostGuard is an independent product and is not affiliated with or endorsed by Amazon.
           </p>
-          <p>
-            Data center aisle photograph by SimonWaldherr via{" "}
-            <a
-              href="https://commons.wikimedia.org/wiki/File:CERN_Computer_Center_03.jpg"
-              target="_blank"
-              rel="noreferrer"
-              className="underline hover:text-foreground"
-            >
-              Wikimedia Commons (CC BY-SA 4.0)
-            </a>
-            . © {new Date().getFullYear()} CostGuard.
-          </p>
+          <p>© {new Date().getFullYear()} CostGuard.</p>
         </div>
       </div>
     </footer>

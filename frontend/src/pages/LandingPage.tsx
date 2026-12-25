@@ -1,4 +1,4 @@
-import { ArrowRight, ChevronDown, Lock, ShieldCheck } from "lucide-react";
+import { ArrowRight, ArrowUpRight, ChevronDown, Lock, ShieldCheck } from "lucide-react";
 import { useId, useState } from "react";
 import { Link } from "react-router-dom";
 import { CrossAccountFlowDiagram, SystemArchitectureDiagram } from "@/components/ArchitectureDiagrams";
@@ -57,7 +57,7 @@ const SCANNER_MATRIX = [
     icon: "/scanners/s3-buckets.svg",
     threshold: "Missing lifecycle rules or stale multipart > 7d",
     pricing: "Standard vs IA storage delta",
-    action: "Apply lifecycle / Abort MPU",
+    action: "Apply lifecycle / Abort multipart uploads",
   },
   {
     service: "NAT Gateways",
@@ -251,8 +251,8 @@ export function LandingPage() {
               </div>
 
               {/* Row 1: Connect & Scan */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-                <div className="lg:col-span-5 space-y-4">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+                <div className="lg:col-span-4 space-y-4">
                   <span className="font-mono text-xs font-bold text-primary">01 · CONNECT &amp; SCAN</span>
                   <h3 className="cg-font-display text-xl sm:text-2xl font-bold text-foreground">
                     CloudFormation onboarding with ExternalId verification
@@ -268,13 +268,14 @@ export function LandingPage() {
                       to="/docs/cloudformation-onboarding"
                       className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
                     >
-                      Inspect the CloudFormation template <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      View the CloudFormation template on GitHub <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                     </Link>
                   </div>
                 </div>
-                <div className="lg:col-span-7">
+                <div className="lg:col-span-8">
                   <ProductScreenshot
                     stem="onboarding-2x"
+                    focusCrop="accounts"
                     alt="CostGuard AWS Account Connections screen showing CloudFormation ExternalId verification and connected demo accounts"
                     caption="AWS Account Connections: read-only mode vs. optional remediation role status."
                   />
@@ -282,15 +283,16 @@ export function LandingPage() {
               </div>
 
               {/* Row 2: Dry-Run Preview (Alternating Left Image / Right Text) */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center pt-8 border-t border-border">
-                <div className="lg:col-span-7 order-2 lg:order-1">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center pt-8 border-t border-border">
+                <div className="lg:col-span-8 order-2 lg:order-1">
                   <ProductScreenshot
                     stem="dry-run-2x"
+                    focusCrop="drawer"
                     alt="CostGuard Dry-Run Execution Preview modal showing policy outcome and planned AWS operations on demo data"
                     caption="Dry-Run Execution Preview: evaluates grace days, exclusion tags, and rollback support before touching AWS."
                   />
                 </div>
-                <div className="lg:col-span-5 space-y-4 order-1 lg:order-2">
+                <div className="lg:col-span-4 space-y-4 order-1 lg:order-2">
                   <span className="font-mono text-xs font-bold text-primary">02 · DRY-RUN &amp; GUARDRAILS</span>
                   <h3 className="cg-font-display text-xl sm:text-2xl font-bold text-foreground">
                     Preview exact AWS API calls before requesting approval
@@ -300,7 +302,7 @@ export function LandingPage() {
                   </p>
                   <ul className="space-y-2 text-xs text-foreground pt-1">
                     <li>Resources tagged <code className="font-mono bg-background px-1.5 py-0.5 rounded-[var(--radius-sm)] border border-border">costguard:ignore=true</code> are always skipped.</li>
-                    <li>Blast-radius caps enforce max actions and max USD per run.</li>
+                    <li>Blast-radius caps enforce maximum actions and dollar amounts per run.</li>
                     <li>Failed IAM checks surface the missing permission verbatim.</li>
                   </ul>
                 </div>
@@ -309,9 +311,9 @@ export function LandingPage() {
               {/* Row 3: Findings, Approvals & Owner Attribution */}
               <div
                 id="features"
-                className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center pt-8 border-t border-border scroll-mt-20"
+                className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center pt-8 border-t border-border scroll-mt-20"
               >
-                <div className="lg:col-span-5 space-y-4">
+                <div className="lg:col-span-4 space-y-4">
                   <span className="font-mono text-xs font-bold text-primary">03 · ATTRIBUTION &amp; AUDIT</span>
                   <h3 className="cg-font-display text-xl sm:text-2xl font-bold text-foreground">
                     Route cleanups to the IAM owner who launched the resource
@@ -319,18 +321,23 @@ export function LandingPage() {
                   <p className="text-sm text-muted-foreground leading-relaxed">
                     CostGuard maps each resource to its owner using tag keys first (<code className="font-mono text-foreground">Owner</code>, <code className="font-mono text-foreground">Team</code>, <code className="font-mono text-foreground">CreatedBy</code>) and falls back to CloudTrail <code className="font-mono text-foreground">LookupEvents</code>, clearly labeling unattributed spend instead of guessing.
                   </p>
-                  <div className="pt-1 flex flex-wrap gap-4 text-xs">
+                  <div className="pt-1 flex flex-wrap items-center gap-4 text-xs">
                     <Link to="/how-it-works" className="font-semibold text-primary hover:underline">
                       See full approval &amp; rollback flow
                     </Link>
-                    <Link to="/changelog" className="font-medium text-muted-foreground hover:text-foreground">
-                      Read changelog
+                    <Link
+                      to="/changelog"
+                      className="inline-flex items-center gap-1 font-medium text-foreground/85 hover:text-primary underline underline-offset-4 transition-colors"
+                    >
+                      Read attribution changelog
+                      <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     </Link>
                   </div>
                 </div>
-                <div className="lg:col-span-7">
+                <div className="lg:col-span-8">
                   <ProductScreenshot
                     stem="owners-2x"
+                    focusCrop="owners"
                     alt="CostGuard Cost by Owner view showing per-owner spend, waste breakdown charts, and attribution quality using demo data"
                     caption="Cost by Owner: estimated spend vs. flagged waste, attribution confidence, and alias mapping."
                   />
@@ -497,7 +504,7 @@ export function LandingPage() {
                     to="/signup"
                     className="mt-5 w-full inline-flex items-center justify-center gap-2 min-h-[40px] rounded-full bg-primary px-4 py-2 text-xs sm:text-sm font-semibold text-primary-foreground hover:opacity-90"
                   >
-                    Measure actual waste free
+                    Measure actual waste for free
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </Link>
                 </div>
@@ -538,11 +545,11 @@ export function LandingPage() {
                 <p className="text-sm text-muted-foreground leading-relaxed">
                   Direct answers for platform engineers and security reviewers evaluating read-only IAM access.
                 </p>
-                <div className="pt-2 flex flex-wrap gap-3 text-xs">
-                  <Link to="/docs" className="font-semibold text-primary hover:underline">
+                <div className="pt-2 flex flex-wrap gap-6 text-xs">
+                  <Link to="/docs" className="font-semibold text-primary underline underline-offset-4 hover:opacity-90">
                     Read documentation
                   </Link>
-                  <Link to="/contact" className="font-medium text-foreground hover:underline">
+                  <Link to="/contact" className="font-medium text-foreground underline underline-offset-4 hover:text-primary">
                     Contact engineering
                   </Link>
                 </div>
@@ -579,12 +586,12 @@ export function LandingPage() {
                     to="/signup"
                     className="inline-flex items-center gap-2 min-h-[42px] rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90"
                   >
-                    Start saving free
+                    Start saving for free
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </Link>
                   <Link
                     to="/signin"
-                    className="inline-flex items-center min-h-[42px] rounded-full border border-input bg-background px-5 py-2 text-sm font-semibold text-foreground hover:bg-muted"
+                    className="inline-flex items-center min-h-[42px] rounded-full border border-foreground/40 bg-background px-5 py-2 text-sm font-semibold text-foreground hover:bg-muted"
                   >
                     Sign in
                   </Link>
