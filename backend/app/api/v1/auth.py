@@ -510,7 +510,7 @@ def verify_email(
             AuthActionToken.purpose == AuthTokenPurpose.VERIFY_EMAIL,
         )
     )
-    if not rec or rec.used_at is not None or _ensure_utc(rec.expires_at) <= now:
+    if not rec or _ensure_utc(rec.expires_at) <= now:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Verification link is invalid or has expired. Request a new email.",
@@ -521,6 +521,14 @@ def verify_email(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Account could not be verified.",
+        )
+
+    if rec.used_at is not None:
+        if user.email_verified:
+            return {"status": "verified"}
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Verification link is invalid or has expired. Request a new email.",
         )
 
     rec.used_at = now

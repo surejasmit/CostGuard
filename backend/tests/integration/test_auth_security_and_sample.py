@@ -57,6 +57,11 @@ def test_cookie_auth_csrf_lockout_verify_and_password_reset(client: TestClient) 
     assert ver.status_code == 200
     assert client.get("/api/v1/auth/me").json()["email_verified"] is True
 
+    # Re-opening the same valid verification link stays idempotent (no spurious 400)
+    ver_again = client.post("/api/v1/auth/verify-email", json={"token": verify_token})
+    assert ver_again.status_code == 200
+    assert ver_again.json()["status"] == "verified"
+
     # Logout clears session & cookies
     out = client.post("/api/v1/auth/logout", headers={"X-CSRF-Token": csrf})
     assert out.status_code == 204

@@ -1,13 +1,30 @@
 import { CheckCircle2, Mail } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { AuthShell } from "../components/AuthShell";
 import { NoticeBanner } from "../components/UiPrimitives";
 import { Button } from "../components/ui/Button";
 import { useAuth } from "../context/AuthContext";
-import { apiRequest } from "../lib/api";
+import { apiRequest, hasActiveSessionCookie } from "../lib/api";
 import { sanitizeRedirectTarget } from "../lib/passwordStrength";
+
+const verifyRequests = new Map<string, Promise<{ status: string }>>();
+
+function verifyEmailOnce(token: string): Promise<{ status: string }> {
+  const existing = verifyRequests.get(token);
+  if (existing) return existing;
+  const req = apiRequest<{ status: string }>(
+    "/auth/verify-email",
+    { method: "POST", body: JSON.stringify({ token }) },
+    false,
+  ).catch((err) => {
+    verifyRequests.delete(token);
+    throw err;
+  });
+  verifyRequests.set(token, req);
+  return req;
+}
 
 export function VerifyEmailPage() {
   const { user, refreshUser } = useAuth();
@@ -30,21 +47,23 @@ export function VerifyEmailPage() {
   const [err, setErr] = useState<string | null>(null);
   const [resending, setResending] = useState(false);
   const [devVerifyPath, setDevVerifyPath] = useState<string | null>(null);
+  const hasUserRef = useRef(Boolean(user));
+  const refreshUserRef = useRef(refreshUser);
+  hasUserRef.current = Boolean(user);
+  refreshUserRef.current = refreshUser;
 
   useEffect(() => {
     if (!token) return;
     let active = true;
     setStatus("verifying");
-    apiRequest<{ status: string }>(
-      "/auth/verify-email",
-      { method: "POST", body: JSON.stringify({ token }) },
-      false,
-    )
+    verifyEmailOnce(token)
       .then(async () => {
         if (!active) return;
         setStatus("verified");
         toast.success("Email verified");
-        if (user) await refreshUser().catch(() => undefined);
+        if (hasUserRef.current || hasActiveSessionCookie()) {
+          await refreshUserRef.current().catch(() => undefined);
+        }
       })
       .catch((e) => {
         if (!active) return;
@@ -54,7 +73,7 @@ export function VerifyEmailPage() {
     return () => {
       active = false;
     };
-  }, [token, user, refreshUser]);
+  }, [token]);
 
   useEffect(() => {
     if (token || !emailHint || status === "verified") return;
