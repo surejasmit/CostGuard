@@ -1,8 +1,12 @@
 import { useEffect, useRef } from "react";
-import { AWS_SERVICES } from "@/content/awsServices";
+import {
+  AWS_ICON_PATHS,
+  AWS_SERVICES,
+  type AwsServiceItem,
+} from "@/content/awsServices";
 
 interface LaneSlot {
-  name: string;
+  service: AwsServiceItem;
   startDist: number;
   width: number;
 }
@@ -32,14 +36,24 @@ interface SceneGeometry {
   lanes: LaneGeometry[];
 }
 
+interface PooledBoxNode {
+  root: HTMLDivElement;
+  badge: HTMLSpanElement;
+  path: SVGPathElement;
+  label: HTMLSpanElement;
+  assignedServiceName: string;
+}
+
+const SVG_NS = "http://www.w3.org/2000/svg";
 const SPEED_DESKTOP_PX_PER_SEC = 38;
 const SPEED_MOBILE_PX_PER_SEC = 30;
 const MAX_TILT_DEG = 11.5;
 
 function estimateBoxWidth(name: string, isMobile: boolean): number {
   const charWidth = isMobile ? 6.6 : 7.4;
-  const horizontalPadding = isMobile ? 22 : 28;
-  return Math.round(name.length * charWidth + horizontalPadding);
+  // Account for 20px (16px mobile) AWS service icon badge + gap + horizontal padding.
+  const iconAndPadding = isMobile ? 48 : 58;
+  return Math.round(name.length * charWidth + iconAndPadding);
 }
 
 function buildSceneGeometry(vw: number, vh: number): SceneGeometry {
@@ -60,13 +74,13 @@ function buildSceneGeometry(vw: number, vh: number): SceneGeometry {
   const laneStep = usableP / Math.max(1, laneCount - 1);
 
   const waveAmp = Math.min(isMobile ? 16 : 24, laneStep * 0.24);
-  const offscreenMargin = isMobile ? 190 : 260;
-  const slotGap = isMobile ? 30 : 42;
+  const offscreenMargin = isMobile ? 210 : 280;
+  const slotGap = isMobile ? 32 : 44;
 
-  // Partition all AWS_SERVICES across all lanes so every name appears.
-  const laneBuckets: string[][] = Array.from({ length: laneCount }, () => []);
-  AWS_SERVICES.forEach((name, idx) => {
-    laneBuckets[idx % laneCount].push(name);
+  // Partition all AWS_SERVICES across all lanes so every service appears.
+  const laneBuckets: AwsServiceItem[][] = Array.from({ length: laneCount }, () => []);
+  AWS_SERVICES.forEach((service, idx) => {
+    laneBuckets[idx % laneCount].push(service);
   });
 
   const lanes: LaneGeometry[] = [];
@@ -83,12 +97,12 @@ function buildSceneGeometry(vw: number, vh: number): SceneGeometry {
     const sExit = Math.min(sXMax, sYMax);
     const visibleSpan = Math.max(400, sExit - sEnter);
 
-    const names = laneBuckets[i];
+    const services = laneBuckets[i];
     const slots: LaneSlot[] = [];
     let cursor = 0;
-    for (const name of names) {
-      const width = estimateBoxWidth(name, isMobile);
-      slots.push({ name, startDist: cursor, width });
+    for (const service of services) {
+      const width = estimateBoxWidth(service.name, isMobile);
+      slots.push({ service, startDist: cursor, width });
       cursor += width + slotGap;
     }
 
@@ -159,8 +173,42 @@ function evaluateLanePosition(
   return { x, y, tiltDeg };
 }
 
+function createPooledBoxNode(): PooledBoxNode {
+  const root = document.createElement("div");
+  root.className = "cg-aws-box";
+  root.style.opacity = "0";
+  root.style.transform = "translate3d(-9999px, -9999px, 0)";
+
+  const badge = document.createElement("span");
+  badge.className = "cg-aws-badge";
+
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("viewBox", "0 0 64 64");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("class", "cg-aws-svg");
+
+  const path = document.createElementNS(SVG_NS, "path");
+  path.setAttribute("fill", "currentColor");
+  svg.appendChild(path);
+  badge.appendChild(svg);
+
+  const label = document.createElement("span");
+  label.className = "cg-aws-label";
+
+  root.appendChild(badge);
+  root.appendChild(label);
+
+  return {
+    root,
+    badge,
+    path,
+    label,
+    assignedServiceName: "",
+  };
+}
+
 /**
- * Fixed, curved AWS service label background rendered exclusively on the landing page.
+ * Fixed, curved AWS service logo + label background rendered exclusively on the landing page.
  * Uses a single requestAnimationFrame loop with translate3d and only updates boxes
  * currently intersecting or near the viewport.
  */
@@ -177,7 +225,7 @@ export function AwsServicesBackground() {
     let resizeRafId = 0;
     let startTimeMs: number | null = null;
     let scene: SceneGeometry | null = null;
-    let boxPool: HTMLDivElement[] = [];
+    let boxPool: PooledBoxNode[] = [];
 
     const createPool = (nextScene: SceneGeometry) => {
       container.replaceChildren();
@@ -185,21 +233,17 @@ export function AwsServicesBackground() {
       const fragment = document.createDocumentFragment();
 
       for (const lane of nextScene.lanes) {
-        // Compute max simultaneous boxes visible on this lane (+2 safety buffer).
         const minSlot = Math.min(...lane.slots.map((s) => s.width + 24));
         const poolSize = Math.min(
           lane.slots.length,
-          Math.ceil(lane.visibleSpan / Math.max(70, minSlot)) + 2,
+          Math.ceil(lane.visibleSpan / Math.max(85, minSlot)) + 2,
         );
         lane.poolIndices = [];
         for (let k = 0; k < poolSize; k += 1) {
-          const el = document.createElement("div");
-          el.className = "cg-aws-box";
-          el.style.opacity = "0";
-          el.style.transform = "translate3d(-9999px, -9999px, 0)";
-          fragment.appendChild(el);
+          const node = createPooledBoxNode();
+          fragment.appendChild(node.root);
           lane.poolIndices.push(boxPool.length);
-          boxPool.push(el);
+          boxPool.push(node);
         }
       }
 
@@ -220,21 +264,22 @@ export function AwsServicesBackground() {
 
           if (localDist >= 0 && localDist <= lane.visibleSpan && poolCursor < poolLen) {
             const boxIdx = lane.poolIndices[poolCursor++];
-            const el = boxPool[boxIdx];
-            if (el.textContent !== slot.name) {
-              el.textContent = slot.name;
+            const node = boxPool[boxIdx];
+            if (node.assignedServiceName !== slot.service.name) {
+              node.assignedServiceName = slot.service.name;
+              node.badge.dataset.cat = slot.service.category;
+              node.path.setAttribute("d", AWS_ICON_PATHS[slot.service.icon]);
+              node.label.textContent = slot.service.name;
             }
             const { x, y, tiltDeg } = evaluateLanePosition(scene, lane, localDist);
-            el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%) rotate(${tiltDeg.toFixed(2)}deg)`;
-            el.style.opacity = "";
+            node.root.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%) rotate(${tiltDeg.toFixed(2)}deg)`;
+            node.root.style.opacity = "";
           }
         }
 
-        // Hide unused pooled nodes for this frame.
         while (poolCursor < poolLen) {
           const boxIdx = lane.poolIndices[poolCursor++];
-          const el = boxPool[boxIdx];
-          el.style.opacity = "0";
+          boxPool[boxIdx].root.style.opacity = "0";
         }
       }
     };
