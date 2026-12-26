@@ -56,6 +56,7 @@ from app.services.audit import record_audit_event
 from app.services.auth_emails import (
     dispatch_auth_email,
     get_dev_outbox,
+    render_login_alert_email,
     render_password_reset_email,
     render_welcome_verify_email,
 )
@@ -245,10 +246,14 @@ def register(
     user_id = user.id
     user_email = user.email
     user_full_name = user.full_name
+    org_name = org.name
     db.expunge(user)
     api_cache.set(f"user_auth:{user_id}", user, ttl_seconds=45.0)
     subj, text_body, html_body = render_welcome_verify_email(
-        full_name=user_full_name, verify_url=verify_url
+        full_name=user_full_name,
+        verify_url=verify_url,
+        email=user_email,
+        organization_name=org_name,
     )
     dispatch_auth_email(
         to_email=user_email,
@@ -270,6 +275,7 @@ def register(
 def login(
     request: Request,
     response: Response,
+    background_tasks: BackgroundTasks,
     payload: LoginRequest,
     db: Session = Depends(get_db),
 ) -> TokenResponse:
@@ -338,8 +344,36 @@ def login(
     if db.expire_on_commit:
         db.refresh(user)
     user_id = user.id
+    user_email = user.email
+    user_full_name = user.full_name
     db.expunge(user)
     api_cache.set(f"user_auth:{user_id}", user, ttl_seconds=45.0)
+
+    forwarded_for = request.headers.get("x-forwarded-for", "")
+    client_ip = (
+        forwarded_for.split(",")[0].strip()
+        if forwarded_for
+        else (request.client.host if request.client else None)
+    )
+    base_url = settings.FRONTEND_BASE_URL.rstrip("/")
+    subj, text_body, html_body = render_login_alert_email(
+        full_name=user_full_name,
+        email=user_email,
+        signed_in_at=now,
+        ip_address=client_ip,
+        user_agent=request.headers.get("user-agent"),
+        dashboard_url=f"{base_url}/dashboard",
+        reset_url=f"{base_url}/forgot-password",
+    )
+    dispatch_auth_email(
+        to_email=user_email,
+        subject=subj,
+        text_body=text_body,
+        html_body=html_body,
+        action_url=f"{base_url}/dashboard",
+        background_tasks=background_tasks,
+    )
+
     _set_auth_cookies(response, tokens, remember_me=payload.remember_me)
     return tokens
 

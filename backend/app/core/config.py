@@ -136,6 +136,12 @@ class Settings(BaseSettings):
     RATE_LIMIT_AUTH: str = "20/minute"
     RATE_LIMIT_DEFAULT: str = "120/minute"
 
+    # Upstash Redis (REST)
+    UPSTASH_REDIS_REST_URL: str | None = None
+    UPSTASH_REDIS_REST_TOKEN: str | None = None
+    REDIS_KEY_PREFIX: str = "costguard"
+    REDIS_ENABLED: bool = True
+
     # Razorpay Subscriptions (test mode enforced by default; secrets strictly via env vars)
     RAZORPAY_KEY_ID: str | None = None
     RAZORPAY_KEY_SECRET: str | None = None

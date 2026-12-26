@@ -5,7 +5,10 @@ import smtplib
 import ssl
 from collections import deque
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from email.message import EmailMessage
+from functools import lru_cache
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -18,6 +21,11 @@ from app.services.kms import _build_boto_session
 
 logger = logging.getLogger(__name__)
 _PROD_ENVS = {"prod", "production"}
+_EMAIL_ASSETS_DIR = Path(__file__).resolve().parents[1] / "assets" / "email"
+_INLINE_ASSETS: tuple[tuple[str, str], ...] = (
+    ("cloudora-logo", "cloudora-logo.png"),
+    ("cloudora-banner", "cloudora-banner.png"),
+)
 
 
 @dataclass(frozen=True)
@@ -43,69 +51,263 @@ def get_dev_outbox(email: str | None = None) -> list[dict[str, Any]]:
     return list(reversed(items))
 
 
-def render_welcome_verify_email(*, full_name: str, verify_url: str) -> tuple[str, str, str]:
-    safe_name = html.escape(full_name.strip() or "there")
-    safe_url = html.escape(verify_url)
-    subject = "Verify your email for CostGuard"
+@lru_cache(maxsize=8)
+def _load_email_asset(filename: str) -> bytes | None:
+    path = _EMAIL_ASSETS_DIR / filename
+    try:
+        return path.read_bytes()
+    except OSError:
+        return None
+
+
+def _build_ssl_context() -> ssl.SSLContext:
+    try:
+        import certifi
+
+        return ssl.create_default_context(cafile=certifi.where())
+    except ImportError:
+        return ssl.create_default_context()
+
+
+def _render_details_rows(details: list[tuple[str, str]]) -> str:
+    if not details:
+        return ""
+    rows_html = []
+    for idx, (label, value) in enumerate(details):
+        border = "border-top:1px solid #262629;" if idx > 0 else ""
+        rows_html.append(
+            f'<tr>'
+            f'<td style="padding:10px 14px;{border}font-size:13px;color:#A3A3A3;width:36%">'
+            f"{html.escape(label)}</td>"
+            f'<td style="padding:10px 14px;{border}font-size:13px;font-weight:600;'
+            f'color:#F5F5F5;text-align:right;word-break:break-word">'
+            f"{html.escape(value)}</td>"
+            f"</tr>"
+        )
+    return (
+        '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" '
+        'style="margin:18px 0 22px;background-color:#141416;border:1px solid #262629;'
+        'border-radius:12px;border-collapse:separate;overflow:hidden">'
+        f"{''.join(rows_html)}"
+        "</table>"
+    )
+
+
+def _render_cloudora_email_shell(
+    *,
+    badge: str,
+    title: str,
+    greeting_name: str,
+    intro_html: str,
+    cta_label: str,
+    cta_url: str,
+    details: list[tuple[str, str]] | None = None,
+    secondary_note_html: str = "",
+    footer_note: str = "",
+) -> str:
+    safe_name = html.escape(greeting_name.strip() or "there")
+    safe_badge = html.escape(badge)
+    safe_title = html.escape(title)
+    safe_url = html.escape(cta_url)
+    safe_cta = html.escape(cta_label)
+    details_html = _render_details_rows(details or [])
+    safe_footer = html.escape(
+        footer_note
+        or "Cloudora connects via least-privilege AWS IAM roles and never stores access keys."
+    )
+
+    return (
+        '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width,initial-scale=1.0">'
+        f"<title>{safe_title}</title></head>"
+        '<body style="margin:0;padding:0;background-color:#050507;'
+        'font-family:\'Plus Jakarta Sans\',\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif;">'
+        '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" '
+        'style="background-color:#050507;padding:28px 14px">'
+        '<tr><td align="center">'
+        '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" '
+        'style="max-width:600px;background-color:#0B0B0D;border:1px solid #262629;'
+        'border-radius:20px;overflow:hidden;color:#F5F5F5">'
+        # Header with Cloudora logo + badge
+        '<tr><td style="padding:22px 26px 16px;border-bottom:1px solid #1E1E22">'
+        '<table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr>'
+        '<td style="vertical-align:middle">'
+        '<table role="presentation" cellspacing="0" cellpadding="0"><tr>'
+        '<td style="vertical-align:middle;padding-right:10px">'
+        '<img src="cid:cloudora-logo" width="36" height="36" alt="Cloudora Logo" '
+        'style="display:block;border-radius:9px;border:0;outline:none">'
+        "</td>"
+        '<td style="vertical-align:middle;font-size:20px;font-weight:800;'
+        'letter-spacing:-0.03em;color:#F5F5F5">'
+        'Cloud<span style="color:#F59E0B">ora</span>'
+        "</td>"
+        "</tr></table>"
+        "</td>"
+        '<td align="right" style="vertical-align:middle">'
+        '<span style="display:inline-block;padding:5px 11px;border-radius:9999px;'
+        "background-color:#1F140C;border:1px solid #7C2D12;color:#FDBA74;"
+        'font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase">'
+        f"{safe_badge}</span>"
+        "</td>"
+        "</tr></table>"
+        "</td></tr>"
+        # Hero Banner Image
+        '<tr><td style="padding:18px 26px 4px">'
+        '<img src="cid:cloudora-banner" width="548" alt="Cloudora AWS Cost Optimization" '
+        'style="display:block;width:100%;max-width:548px;height:auto;border-radius:14px;border:0">'
+        "</td></tr>"
+        # Body Content
+        '<tr><td style="padding:18px 26px 26px;line-height:1.6">'
+        f'<h1 style="margin:0 0 12px;font-size:24px;line-height:1.25;color:#FFFFFF;'
+        f'font-weight:700">{safe_title}</h1>'
+        f'<p style="margin:0 0 12px;font-size:15px;color:#D4D4D8">Hi {safe_name},</p>'
+        f'<div style="font-size:15px;color:#A3A3A3">{intro_html}</div>'
+        f"{details_html}"
+        '<table role="presentation" cellspacing="0" cellpadding="0" style="margin:22px 0 18px">'
+        '<tr><td align="center" style="border-radius:9999px;background-color:#EA580C">'
+        f'<a href="{safe_url}" style="display:inline-block;padding:13px 26px;'
+        "font-size:14px;font-weight:700;color:#FFFFFF;text-decoration:none;"
+        f'border-radius:9999px">{safe_cta}</a>'
+        "</td></tr></table>"
+        f"{secondary_note_html}"
+        '<p style="margin:16px 0 0;font-size:12px;color:#71717A;word-break:break-all">'
+        f'Button not working? Copy this link into your browser:<br>'
+        f'<a href="{safe_url}" style="color:#F59E0B;text-decoration:underline">{safe_url}</a>'
+        "</p>"
+        "</td></tr>"
+        # Footer
+        '<tr><td style="padding:16px 26px;background-color:#08080A;'
+        'border-top:1px solid #1E1E22;font-size:12px;color:#71717A;line-height:1.5">'
+        '<p style="margin:0 0 4px;color:#A1A1AA;font-weight:600">'
+        "Cloudora Security &amp; FinOps</p>"
+        f'<p style="margin:0">{safe_footer}</p>'
+        "</td></tr>"
+        "</table>"
+        "</td></tr></table></body></html>"
+    )
+
+
+def render_welcome_verify_email(
+    *,
+    full_name: str,
+    verify_url: str,
+    email: str | None = None,
+    organization_name: str | None = None,
+) -> tuple[str, str, str]:
+    subject = "Welcome to Cloudora — Verify your email"
+    name = full_name.strip() or "there"
+    details: list[tuple[str, str]] = []
+    if organization_name:
+        details.append(("Workspace", organization_name.strip()))
+    if email:
+        details.append(("Account Email", email.strip().lower()))
+    details.append(("Link Expires", "60 minutes"))
+
     text_body = (
-        f"Hi {full_name.strip() or 'there'},\n\n"
-        "Welcome to CostGuard. Verify your email address to complete workspace setup:\n"
+        f"Hi {name},\n\n"
+        "Welcome to Cloudora! Verify your email address to activate alerts and finish "
+        "setting up your AWS cost optimization workspace:\n"
         f"{verify_url}\n\n"
-        "This link expires in 60 minutes. CostGuard connects via a read-only AWS IAM role "
+        "This link expires in 60 minutes. Cloudora connects via a read-only AWS IAM role "
         "by default and never stores access keys.\n"
     )
-    html_body = (
-        '<div style="margin:0;padding:24px;background-color:#000000;'
-        "font-family:'Plus Jakarta Sans',system-ui,-apple-system,sans-serif;\">"
-        '<div style="max-width:560px;margin:0 auto;background-color:#0A0A0A;'
-        'border:1px solid #2E2E30;border-radius:22px;padding:28px;color:#F5F5F5;line-height:1.6">'
-        '<p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:0.12em;'
-        'text-transform:uppercase;color:#51F0A8">CostGuard</p>'
-        '<h2 style="margin:0 0 12px;color:#F5F5F5">Welcome to CostGuard</h2>'
-        f'<p style="color:#A3A3A3">Hi {safe_name},</p>'
-        '<p style="color:#A3A3A3">Confirm your email address to activate security '
-        "notifications and finish setup:</p>"
-        f'<p style="margin:24px 0"><a href="{safe_url}" style="display:inline-block;'
-        "background-color:#51F0A8;color:#041B11;"
-        'padding:12px 24px;border-radius:9999px;text-decoration:none;font-weight:700">'
-        "Verify Email</a></p>"
-        '<p style="font-size:13px;color:#A3A3A3;margin:0">'
-        "This link expires in 60 minutes. If you did not create a CostGuard account, "
-        "ignore this email.</p>"
-        "</div></div>"
+    html_body = _render_cloudora_email_shell(
+        badge="Account Created",
+        title="Welcome to Cloudora",
+        greeting_name=name,
+        intro_html=(
+            "<p style=\"margin:0 0 10px\">Your Cloudora workspace is ready. Confirm your email "
+            "address below to activate security notifications and verify account ownership.</p>"
+        ),
+        cta_label="Verify Email Address",
+        cta_url=verify_url,
+        details=details,
+        secondary_note_html=(
+            '<p style="margin:0;font-size:13px;color:#A3A3A3">'
+            "If you did not create a Cloudora account, you can safely ignore this email.</p>"
+        ),
+    )
+    return subject, text_body, html_body
+
+
+def render_login_alert_email(
+    *,
+    full_name: str,
+    email: str,
+    signed_in_at: datetime,
+    ip_address: str | None,
+    user_agent: str | None,
+    dashboard_url: str,
+    reset_url: str,
+) -> tuple[str, str, str]:
+    name = full_name.strip() or "there"
+    ts_str = signed_in_at.astimezone(UTC).strftime("%Y-%m-%d %H:%M:%S UTC")
+    ip_display = (ip_address or "").strip() or "Unknown"
+    ua_raw = (user_agent or "").strip()
+    ua_display = (ua_raw[:84] + "...") if len(ua_raw) > 84 else (ua_raw or "Web browser")
+
+    subject = "New sign-in to your Cloudora account"
+    text_body = (
+        f"Hi {name},\n\n"
+        f"We noticed a new sign-in to your Cloudora account ({email}).\n\n"
+        f"Time: {ts_str}\n"
+        f"IP Address: {ip_display}\n"
+        f"Device / Browser: {ua_display}\n\n"
+        f"Open Dashboard: {dashboard_url}\n"
+        f"If this wasn't you, reset your password immediately: {reset_url}\n"
+    )
+    safe_reset_url = html.escape(reset_url)
+    html_body = _render_cloudora_email_shell(
+        badge="Sign-In Alert",
+        title="New sign-in to your account",
+        greeting_name=name,
+        intro_html=(
+            "<p style=\"margin:0 0 10px\">We detected a successful sign-in to your Cloudora "
+            "workspace. If this was you, no action is needed.</p>"
+        ),
+        cta_label="Open Cloudora Dashboard",
+        cta_url=dashboard_url,
+        details=[
+            ("Account Email", email),
+            ("Signed In At", ts_str),
+            ("IP Address", ip_display),
+            ("Device / Browser", ua_display),
+        ],
+        secondary_note_html=(
+            '<p style="margin:0;font-size:13px;color:#FCA5A5">'
+            "Didn't recognize this activity? "
+            f'<a href="{safe_reset_url}" style="color:#F87171;font-weight:700;'
+            'text-decoration:underline">Reset your password immediately</a>.</p>'
+        ),
     )
     return subject, text_body, html_body
 
 
 def render_password_reset_email(*, full_name: str, reset_url: str) -> tuple[str, str, str]:
-    safe_name = html.escape(full_name.strip() or "there")
-    safe_url = html.escape(reset_url)
-    subject = "Reset your CostGuard password"
+    name = full_name.strip() or "there"
+    subject = "Reset your Cloudora password"
     text_body = (
-        f"Hi {full_name.strip() or 'there'},\n\n"
-        "We received a request to reset your CostGuard password. Choose a new password here:\n"
+        f"Hi {name},\n\n"
+        "We received a request to reset your Cloudora password. Choose a new password here:\n"
         f"{reset_url}\n\n"
         "This link expires in 60 minutes and can only be used once. "
         "If you did not request a reset, no changes have been made.\n"
     )
-    html_body = (
-        '<div style="margin:0;padding:24px;background-color:#000000;'
-        "font-family:'Plus Jakarta Sans',system-ui,-apple-system,sans-serif;\">"
-        '<div style="max-width:560px;margin:0 auto;background-color:#0A0A0A;'
-        'border:1px solid #2E2E30;border-radius:22px;padding:28px;color:#F5F5F5;line-height:1.6">'
-        '<p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:0.12em;'
-        'text-transform:uppercase;color:#51F0A8">CostGuard Security</p>'
-        '<h2 style="margin:0 0 12px;color:#F5F5F5">Password reset request</h2>'
-        f'<p style="color:#A3A3A3">Hi {safe_name},</p>'
-        '<p style="color:#A3A3A3">Use the single-use link below to set a new '
-        "CostGuard password:</p>"
-        f'<p style="margin:24px 0"><a href="{safe_url}" style="display:inline-block;'
-        "background-color:#51F0A8;color:#041B11;"
-        'padding:12px 24px;border-radius:9999px;text-decoration:none;font-weight:700">'
-        "Reset Password</a></p>"
-        '<p style="font-size:13px;color:#A3A3A3;margin:0">'
-        "Expires in 60 minutes. Your existing sessions will be signed out after reset.</p>"
-        "</div></div>"
+    html_body = _render_cloudora_email_shell(
+        badge="Security",
+        title="Password reset request",
+        greeting_name=name,
+        intro_html=(
+            "<p style=\"margin:0 0 10px\">Use the single-use button below to choose a new "
+            "password for your Cloudora account.</p>"
+        ),
+        cta_label="Reset Password",
+        cta_url=reset_url,
+        details=[("Link Expires", "60 minutes (single-use)")],
+        secondary_note_html=(
+            '<p style="margin:0;font-size:13px;color:#A3A3A3">'
+            "All active sessions will be signed out once your password is updated.</p>"
+        ),
     )
     return subject, text_body, html_body
 
@@ -114,8 +316,35 @@ def _resolve_sender(settings: Settings) -> str:
     if settings.EMAIL_FROM and settings.EMAIL_FROM.strip():
         return settings.EMAIL_FROM.strip()
     if settings.SMTP_USER and "@" in settings.SMTP_USER:
-        return settings.SMTP_USER.strip()
+        return f"Cloudora <{settings.SMTP_USER.strip()}>"
     return settings.SES_SENDER_EMAIL
+
+
+def _build_mime_message(
+    *, sender: str, to_email: str, subject: str, text_body: str, html_body: str
+) -> EmailMessage:
+    msg = EmailMessage()
+    msg["From"] = sender
+    msg["To"] = to_email
+    msg["Subject"] = subject
+    msg.set_content(text_body)
+    msg.add_alternative(html_body, subtype="html")
+
+    payload = msg.get_payload()
+    if isinstance(payload, list) and len(payload) >= 2:
+        html_part = payload[1]
+        for cid, filename in _INLINE_ASSETS:
+            if f"cid:{cid}" in html_body:
+                asset_bytes = _load_email_asset(filename)
+                if asset_bytes:
+                    html_part.add_related(
+                        asset_bytes,
+                        maintype="image",
+                        subtype="png",
+                        cid=f"<{cid}>",
+                        filename=filename,
+                    )
+    return msg
 
 
 def _send_via_resend(
@@ -167,12 +396,13 @@ def _send_via_gmail_api(
     token_resp.raise_for_status()
     access_token = token_resp.json()["access_token"]
 
-    msg = EmailMessage()
-    msg["From"] = sender
-    msg["To"] = to_email
-    msg["Subject"] = subject
-    msg.set_content(text_body)
-    msg.add_alternative(html_body, subtype="html")
+    msg = _build_mime_message(
+        sender=sender,
+        to_email=to_email,
+        subject=subject,
+        text_body=text_body,
+        html_body=html_body,
+    )
     raw_msg = base64.urlsafe_b64encode(msg.as_bytes()).decode("ascii")
 
     send_resp = httpx.post(
@@ -183,7 +413,10 @@ def _send_via_gmail_api(
     )
     if send_resp.status_code >= 400:
         logger.warning(
-            "Gmail API send rejected (%s) to %s: %s", send_resp.status_code, to_email, send_resp.text
+            "Gmail API send rejected (%s) to %s: %s",
+            send_resp.status_code,
+            to_email,
+            send_resp.text,
         )
     send_resp.raise_for_status()
     logger.info("Auth email delivered via Gmail API to %s", to_email)
@@ -198,14 +431,15 @@ def _send_via_smtp(
     text_body: str,
     html_body: str,
 ) -> None:
-    msg = EmailMessage()
-    msg["From"] = sender
-    msg["To"] = to_email
-    msg["Subject"] = subject
-    msg.set_content(text_body)
-    msg.add_alternative(html_body, subtype="html")
+    msg = _build_mime_message(
+        sender=sender,
+        to_email=to_email,
+        subject=subject,
+        text_body=text_body,
+        html_body=html_body,
+    )
 
-    tls_ctx = ssl.create_default_context()
+    tls_ctx = _build_ssl_context()
     if settings.SMTP_PORT == 465:
         with smtplib.SMTP_SSL(
             settings.SMTP_HOST or "", settings.SMTP_PORT, context=tls_ctx, timeout=8

@@ -1,7 +1,13 @@
+from datetime import UTC, datetime
 from unittest.mock import MagicMock
 
 from app.core.config import get_settings
-from app.services.auth_emails import dispatch_auth_email, get_dev_outbox
+from app.services.auth_emails import (
+    dispatch_auth_email,
+    get_dev_outbox,
+    render_login_alert_email,
+    render_welcome_verify_email,
+)
 
 
 def test_dev_outbox_disabled_in_production(monkeypatch) -> None:
@@ -100,7 +106,70 @@ def test_gmail_api_oauth_dispatch_sends_https_messages(monkeypatch) -> None:
         )
         assert post_mock.call_count == 2
         assert "oauth2.googleapis.com/token" in post_mock.call_args_list[0].args[0]
-        assert "gmail.googleapis.com/gmail/v1/users/me/messages/send" in post_mock.call_args_list[1].args[0]
+        send_url = post_mock.call_args_list[1].args[0]
+        assert "gmail.googleapis.com/gmail/v1/users/me/messages/send" in send_url
         assert "raw" in post_mock.call_args_list[1].kwargs["json"]
+    finally:
+        get_settings.cache_clear()
+
+
+def test_cloudora_templates_and_smtp_ssl_embed_logo_and_banner(monkeypatch) -> None:
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.delenv("RESEND_API_KEY", raising=False)
+    monkeypatch.delenv("GMAIL_CLIENT_ID", raising=False)
+    monkeypatch.delenv("EMAIL_FROM", raising=False)
+    monkeypatch.setenv("SMTP_HOST", "smtpout.secureserver.net")
+    monkeypatch.setenv("SMTP_PORT", "465")
+    monkeypatch.setenv("SMTP_USER", "support@saveyourcred.com")
+    monkeypatch.setenv("SMTP_PASSWORD", "test-secret")
+    get_settings.cache_clear()
+
+    smtp_instance = MagicMock()
+    smtp_ctx = MagicMock()
+    smtp_ctx.__enter__.return_value = smtp_instance
+    smtp_ssl_factory = MagicMock(return_value=smtp_ctx)
+    monkeypatch.setattr("app.services.auth_emails.smtplib.SMTP_SSL", smtp_ssl_factory)
+
+    try:
+        subj, text_body, html_body = render_welcome_verify_email(
+            full_name="Smit",
+            verify_url="https://cost-guard-phi.vercel.app/verify-email?token=abc",
+            email="user@example.com",
+            organization_name="Acme Corp",
+        )
+        assert "Cloudora" in subj
+        assert "cid:cloudora-logo" in html_body
+        assert "cid:cloudora-banner" in html_body
+        assert "Acme Corp" in html_body
+
+        login_subj, login_text, login_html = render_login_alert_email(
+            full_name="Smit",
+            email="user@example.com",
+            signed_in_at=datetime(2026, 12, 26, 5, 10, tzinfo=UTC),
+            ip_address="203.0.113.10",
+            user_agent="Mozilla/5.0",
+            dashboard_url="https://cost-guard-phi.vercel.app/dashboard",
+            reset_url="https://cost-guard-phi.vercel.app/forgot-password",
+        )
+        assert "Cloudora" in login_subj
+        assert "203.0.113.10" in login_text
+        assert "cid:cloudora-logo" in login_html
+        assert "cid:cloudora-banner" in login_html
+
+        dispatch_auth_email(
+            to_email="user@example.com",
+            subject=subj,
+            text_body=text_body,
+            html_body=html_body,
+        )
+        assert smtp_ssl_factory.call_count == 1
+        assert smtp_ssl_factory.call_args.args[:2] == ("smtpout.secureserver.net", 465)
+        smtp_instance.login.assert_called_once_with("support@saveyourcred.com", "test-secret")
+        sent_msg = smtp_instance.send_message.call_args.args[0]
+        assert sent_msg["From"] == "Cloudora <support@saveyourcred.com>"
+        assert sent_msg["To"] == "user@example.com"
+        raw_mime = sent_msg.as_string()
+        assert "Content-ID: <cloudora-logo>" in raw_mime
+        assert "Content-ID: <cloudora-banner>" in raw_mime
     finally:
         get_settings.cache_clear()

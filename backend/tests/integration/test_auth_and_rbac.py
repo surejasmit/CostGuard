@@ -1,5 +1,7 @@
 from fastapi.testclient import TestClient
 
+from app.services.auth_emails import get_dev_outbox
+
 
 def _register_owner(
     client: TestClient, email: str = "owner@acme.io", org: str = "Acme Corp"
@@ -60,6 +62,10 @@ def test_auth_lifecycle_and_refresh_reuse_revocation(client: TestClient) -> None
         json={"email": "owner@acme.io", "password": "StrongPassword123!"},
     )
     assert login.status_code == 200
+    outbox = get_dev_outbox("owner@acme.io")
+    assert len(outbox) >= 2
+    assert outbox[0]["subject"] == "New sign-in to your Cloudora account"
+    assert any("Verify your email" in item["subject"] for item in outbox)
     l_access = login.json()["access_token"]
     l_refresh = login.json()["refresh_token"]
 
