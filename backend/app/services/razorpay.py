@@ -8,37 +8,11 @@ from fastapi import HTTPException, status
 
 from app.core.config import Settings, get_settings
 from app.models.organization import PlanTier
+from app.services.plans import PLAN_PRICING
 
 logger = logging.getLogger(__name__)
 
 _RAZORPAY_API_BASE = "https://api.razorpay.com/v1"
-
-PLAN_PRICING: dict[PlanTier, dict[str, int]] = {
-    PlanTier.STARTER: {
-        "monthly_inr": 0,
-        "annual_inr_per_month": 0,
-        "annual_inr_total": 0,
-        "monthly_usd": 0,
-        "annual_usd_per_month": 0,
-        "annual_usd_total": 0,
-    },
-    PlanTier.GROWTH: {
-        "monthly_inr": 4100,
-        "annual_inr_per_month": 3299,
-        "annual_inr_total": 39588,
-        "monthly_usd": 49,
-        "annual_usd_per_month": 39,
-        "annual_usd_total": 468,
-    },
-    PlanTier.TEAM: {
-        "monthly_inr": 12500,
-        "annual_inr_per_month": 9999,
-        "annual_inr_total": 119988,
-        "monthly_usd": 149,
-        "annual_usd_per_month": 119,
-        "annual_usd_total": 1428,
-    },
-}
 
 
 def get_razorpay_credentials(settings: Settings | None = None) -> tuple[str, str]:

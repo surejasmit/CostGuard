@@ -371,6 +371,7 @@ export interface BillingPlanCatalogItem {
   plan: BillingPlanTier;
   label: string;
   max_aws_accounts: number | null;
+  bullets?: string[];
   monthly_inr: number;
   annual_inr_per_month: number;
   annual_inr_total: number;
@@ -390,6 +391,7 @@ export interface BillingStatusResponse {
   billing_cycle: string | null;
   razorpay_subscription_id: string | null;
   current_period_end: string | null;
+  grace_period_ends_at: string | null;
   accounts_used: number;
   account_limit: number | null;
   features: Record<string, boolean>;

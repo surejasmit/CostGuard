@@ -434,8 +434,6 @@ def get_attribution_settings(
     service: CostAttributionService = Depends(get_attribution_service),
 ) -> AttributionSettingsResponse:
     account = _get_org_account(db, org_id=current_user.org_id, account_id=account_id)
-    if payload.cost_explorer_enabled:
-        require_feature(db, current_user.org_id, Feature.COST_EXPLORER_RECONCILIATION)
     row = service.get_or_create_settings(db, org_id=account.org_id, account_id=account.id)
     db.commit()
     db.refresh(row)

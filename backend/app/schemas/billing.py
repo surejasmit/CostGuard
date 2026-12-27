@@ -44,6 +44,7 @@ class BillingPlanCatalogItem(BaseModel):
     plan: str
     label: str
     max_aws_accounts: int | None
+    bullets: list[str] = Field(default_factory=list)
     monthly_inr: int
     annual_inr_per_month: int
     annual_inr_total: int
@@ -63,6 +64,7 @@ class BillingStatusResponse(BaseModel):
     billing_cycle: str | None = None
     razorpay_subscription_id: str | None = None
     current_period_end: datetime | None = None
+    grace_period_ends_at: datetime | None = None
     accounts_used: int
     account_limit: int | None = None
     features: dict[str, bool]

@@ -1,8 +1,6 @@
 import threading
 import uuid
-from dataclasses import dataclass
 from datetime import UTC, datetime
-from enum import StrEnum
 
 from fastapi import HTTPException, status
 from sqlalchemy import and_, func, not_, select
@@ -10,81 +8,34 @@ from sqlalchemy.orm import Session
 
 from app.models.aws_account import AccountStatus, AWSAccount
 from app.models.organization import Organization, PlanTier
+from app.services.plans import (
+    FEATURE_LABELS as _FEATURE_LABELS,
+)
+from app.services.plans import (
+    PLAN_DEFINITIONS,
+    Feature,
+    PlanDefinition,
+)
 
 SAMPLE_AWS_ACCOUNT_ID = "000000000999"
 SAMPLE_ACCOUNT_NAME = "Sample Sandbox AWS (Demo)"
 
 _SQLITE_LOCK = threading.Lock()
 
-
-class Feature(StrEnum):
-    SCHEDULED_SCANS = "scheduled_scans"
-    SLACK_ALERTS = "slack_alerts"
-    APPROVAL_QUEUE = "approval_queue"
-    AUTO_MODE = "auto_mode"
-    OWNER_SCOPED_POLICIES = "owner_scoped_policies"
-    WEEKLY_DIGESTS = "weekly_digests"
-    COST_EXPLORER_RECONCILIATION = "cost_explorer_reconciliation"
-    TEAM_ROLES = "team_roles"
-
-
-@dataclass(frozen=True)
-class PlanDefinition:
-    tier: PlanTier
-    label: str
-    max_aws_accounts: int | None
-    features: frozenset[Feature]
-
-
-_GROWTH_FEATURES = frozenset(
-    {
-        Feature.SCHEDULED_SCANS,
-        Feature.SLACK_ALERTS,
-        Feature.APPROVAL_QUEUE,
-        Feature.AUTO_MODE,
-    }
-)
-
-_TEAM_FEATURES = _GROWTH_FEATURES | frozenset(
-    {
-        Feature.OWNER_SCOPED_POLICIES,
-        Feature.WEEKLY_DIGESTS,
-        Feature.COST_EXPLORER_RECONCILIATION,
-        Feature.TEAM_ROLES,
-    }
-)
-
-PLAN_DEFINITIONS: dict[PlanTier, PlanDefinition] = {
-    PlanTier.STARTER: PlanDefinition(
-        tier=PlanTier.STARTER,
-        label="Starter",
-        max_aws_accounts=1,
-        features=frozenset(),
-    ),
-    PlanTier.GROWTH: PlanDefinition(
-        tier=PlanTier.GROWTH,
-        label="Growth",
-        max_aws_accounts=10,
-        features=_GROWTH_FEATURES,
-    ),
-    PlanTier.TEAM: PlanDefinition(
-        tier=PlanTier.TEAM,
-        label="Team",
-        max_aws_accounts=None,
-        features=_TEAM_FEATURES,
-    ),
-}
-
-_FEATURE_LABELS: dict[Feature, tuple[str, str]] = {
-    Feature.SCHEDULED_SCANS: ("Scheduled scans", "Growth"),
-    Feature.SLACK_ALERTS: ("Slack alert channels", "Growth"),
-    Feature.APPROVAL_QUEUE: ("Remediation approval queue and execution", "Growth"),
-    Feature.AUTO_MODE: ("Guarded AUTO policy execution", "Growth"),
-    Feature.OWNER_SCOPED_POLICIES: ("Owner-scoped policy limits", "Team"),
-    Feature.WEEKLY_DIGESTS: ("Weekly owner cost digests", "Team"),
-    Feature.COST_EXPLORER_RECONCILIATION: ("AWS Cost Explorer reconciliation", "Team"),
-    Feature.TEAM_ROLES: ("Admin and Viewer workspace roles", "Team"),
-}
+__all__ = [
+    "Feature",
+    "PLAN_DEFINITIONS",
+    "PlanDefinition",
+    "SAMPLE_ACCOUNT_NAME",
+    "SAMPLE_AWS_ACCOUNT_ID",
+    "check_account_limit",
+    "count_connected_aws_accounts",
+    "get_org_entitlements",
+    "has_feature",
+    "require_feature",
+    "require_test_org_plan",
+    "resolve_effective_tier",
+]
 
 
 def _ensure_utc(dt: datetime) -> datetime:
@@ -92,7 +43,7 @@ def _ensure_utc(dt: datetime) -> datetime:
 
 
 def resolve_effective_tier(org: Organization | None, *, now: datetime | None = None) -> PlanTier:
-    """Resolve the active plan tier from subscription status and current_period_end."""
+    """Resolve the active plan tier from subscription status, period end, and grace window."""
     if org is None:
         return PlanTier.STARTER
 
@@ -112,12 +63,20 @@ def resolve_effective_tier(org: Organization | None, *, now: datetime | None = N
             return stored_tier
         return PlanTier.STARTER
 
-    if sub_status == "cancelled":
+    if sub_status in {"cancelled", "completed"}:
         if org.current_period_end is not None and _ensure_utc(org.current_period_end) > check_now:
             return stored_tier
         return PlanTier.STARTER
 
-    # Failed payment states (pending, halted), unpaid (created, authenticated), or expired/free
+    if sub_status == "pending":
+        if (
+            org.grace_period_ends_at is not None
+            and _ensure_utc(org.grace_period_ends_at) > check_now
+        ):
+            return stored_tier
+        return PlanTier.STARTER
+
+    # Halted, expired, unpaid (created, authenticated), or free
     return PlanTier.STARTER
 
 
@@ -147,7 +106,8 @@ def require_feature(db: Session, org_id: uuid.UUID, feature: Feature) -> PlanDef
         raise HTTPException(
             status_code=status.HTTP_402_PAYMENT_REQUIRED,
             detail=(
-                f"{label} requires the {required_plan} plan (current active plan: {plan_def.label}). "
+                f"{label} requires the {required_plan} plan "
+                f"(current active plan: {plan_def.label}). "
                 "Upgrade in Settings -> Billing."
             ),
         )
@@ -204,7 +164,11 @@ def _check_account_limit_inner(
     _, plan_def = get_org_entitlements(db, org_id, lock=lock)
     used = count_connected_aws_accounts(db, org_id, exclude_account_id=exclude_account_id)
     if plan_def.max_aws_accounts is not None and used >= plan_def.max_aws_accounts:
-        next_plan = "Growth (up to 10 accounts)" if plan_def.tier == PlanTier.STARTER else "Team (unlimited)"
+        next_plan = (
+            "Growth (up to 10 accounts)"
+            if plan_def.tier == PlanTier.STARTER
+            else "Team (unlimited)"
+        )
         raise HTTPException(
             status_code=status.HTTP_402_PAYMENT_REQUIRED,
             detail=(

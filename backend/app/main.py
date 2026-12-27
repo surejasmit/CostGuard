@@ -39,9 +39,19 @@ async def _lifespan(_app: FastAPI):
 
             with engine.connect() as conn:
                 conn.execute(text("SELECT 1"))
+                if engine.dialect.name == "postgresql":
+                    conn.execute(
+                        text(
+                            "ALTER TABLE organizations "
+                            "ADD COLUMN IF NOT EXISTS grace_period_ends_at TIMESTAMPTZ"
+                        )
+                    )
+                    conn.commit()
             BillingSupportQuery.__table__.create(bind=engine, checkfirst=True)
-        except Exception:
-            pass
+        except Exception as exc:
+            import logging
+
+            logging.getLogger(__name__).warning("Startup DB check failed: %s", type(exc).__name__)
     yield
 
 

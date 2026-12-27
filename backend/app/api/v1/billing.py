@@ -1,7 +1,7 @@
 import json
 import logging
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -35,6 +35,7 @@ from app.services.entitlements import (
     count_connected_aws_accounts,
     get_org_entitlements,
 )
+from app.services.plans import SUBSCRIPTION_GRACE_DAYS
 from app.services.razorpay import (
     PLAN_PRICING,
     RazorpayClient,
@@ -101,30 +102,14 @@ def _activate_subscription_for_org(
     if org.pending_razorpay_subscription_id == sub_id:
         org.pending_razorpay_subscription_id = None
     org.subscription_status = "active"
+    org.grace_period_ends_at = None
     if period_end is not None:
         org.current_period_end = period_end
     return tier, cycle
 
 
-@router.get("", response_model=BillingStatusResponse)
-def get_billing_status(
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-) -> BillingStatusResponse:
-    settings = get_settings()
-    org, plan_def = get_org_entitlements(db, current_user.org_id)
-    accounts_used = count_connected_aws_accounts(db, org.id)
+def _build_plan_catalog(settings: Settings) -> list[BillingPlanCatalogItem]:
     plan_map = build_plan_id_lookup(settings)
-
-    razorpay_configured = bool(
-        (settings.RAZORPAY_KEY_ID or "").strip()
-        and (settings.RAZORPAY_KEY_SECRET or "").strip()
-        and (
-            not settings.RAZORPAY_TEST_MODE_ONLY
-            or (settings.RAZORPAY_KEY_ID or "").strip().startswith("rzp_test_")
-        )
-    )
-
     catalog: list[BillingPlanCatalogItem] = []
     for tier in (PlanTier.STARTER, PlanTier.GROWTH, PlanTier.TEAM):
         prices = PLAN_PRICING[tier]
@@ -140,6 +125,7 @@ def get_billing_status(
                 plan=tier.value,
                 label=pdef.label,
                 max_aws_accounts=pdef.max_aws_accounts,
+                bullets=list(pdef.bullets),
                 monthly_inr=prices["monthly_inr"],
                 annual_inr_per_month=prices["annual_inr_per_month"],
                 annual_inr_total=prices["annual_inr_total"],
@@ -150,6 +136,32 @@ def get_billing_status(
                 usd_configured=usd_ok,
             )
         )
+    return catalog
+
+
+@router.get("/plans", response_model=list[BillingPlanCatalogItem])
+def get_public_plans() -> list[BillingPlanCatalogItem]:
+    """Return canonical plan definitions and configured checkout availability."""
+    return _build_plan_catalog(get_settings())
+
+
+@router.get("", response_model=BillingStatusResponse)
+def get_billing_status(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> BillingStatusResponse:
+    settings = get_settings()
+    org, plan_def = get_org_entitlements(db, current_user.org_id)
+    accounts_used = count_connected_aws_accounts(db, org.id)
+
+    razorpay_configured = bool(
+        (settings.RAZORPAY_KEY_ID or "").strip()
+        and (settings.RAZORPAY_KEY_SECRET or "").strip()
+        and (
+            not settings.RAZORPAY_TEST_MODE_ONLY
+            or (settings.RAZORPAY_KEY_ID or "").strip().startswith("rzp_test_")
+        )
+    )
 
     return BillingStatusResponse(
         org_id=str(org.id),
@@ -160,6 +172,7 @@ def get_billing_status(
         billing_cycle=org.billing_cycle,
         razorpay_subscription_id=org.razorpay_subscription_id,
         current_period_end=org.current_period_end,
+        grace_period_ends_at=org.grace_period_ends_at,
         accounts_used=accounts_used,
         account_limit=plan_def.max_aws_accounts,
         features={f.value: (f in plan_def.features) for f in Feature},
@@ -167,7 +180,7 @@ def get_billing_status(
         test_mode_only=settings.RAZORPAY_TEST_MODE_ONLY,
         is_owner=current_user.role == UserRole.OWNER,
         support_email=settings.BILLING_SUPPORT_EMAIL,
-        plans=catalog,
+        plans=_build_plan_catalog(settings),
     )
 
 
@@ -198,6 +211,30 @@ def create_subscription(
     )
     if not org:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Organization not found")
+
+    if (
+        org.subscription_status == "active"
+        and org.plan == payload.plan
+        and org.billing_cycle == payload.billing_cycle
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Your workspace already has an active subscription on this plan and billing cycle.",
+        )
+
+    target_tier = PlanTier(payload.plan)
+    target_limit = PLAN_DEFINITIONS[target_tier].max_aws_accounts
+    if target_limit is not None:
+        used_accounts = count_connected_aws_accounts(db, org.id)
+        if used_accounts > target_limit:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=(
+                    f"{PLAN_DEFINITIONS[target_tier].label} allows up to {target_limit} connected "
+                    f"AWS accounts ({used_accounts} currently connected). Disconnect excess "
+                    "accounts before downgrading."
+                ),
+            )
 
     sub_data = rzp.create_subscription(
         plan_id=rzp_plan_id,
@@ -665,12 +702,22 @@ async def razorpay_webhook(
             settings=settings,
         )
 
-    elif event_type == "subscription.pending":
-        if sub_id == org.razorpay_subscription_id:
-            org.subscription_status = "pending"
+    elif event_type in {"subscription.pending", "payment.failed"}:
+        if sub_id and sub_id == org.razorpay_subscription_id:
+            if org.plan != PlanTier.STARTER.value and org.subscription_status in {
+                "active",
+                "pending",
+            }:
+                org.subscription_status = "pending"
+                if org.grace_period_ends_at is None:
+                    base_dt = event_created_at or datetime.now(UTC)
+                    org.grace_period_ends_at = _ensure_utc(base_dt) + timedelta(
+                        days=SUBSCRIPTION_GRACE_DAYS
+                    )
     elif event_type == "subscription.halted":
         if sub_id == org.razorpay_subscription_id:
             org.subscription_status = "halted"
+            org.grace_period_ends_at = None
     elif event_type == "subscription.cancelled":
         if sub_id == org.razorpay_subscription_id:
             org.subscription_status = "cancelled"
@@ -680,8 +727,10 @@ async def razorpay_webhook(
     elif event_type in {"subscription.completed", "subscription.expired"}:
         if sub_id == org.razorpay_subscription_id:
             org.subscription_status = event_type.split(".")[-1]
-    elif event_type == "payment.failed" and sub_id and sub_id == org.razorpay_subscription_id:
-        org.subscription_status = "pending"
+            org.grace_period_ends_at = None
+            period_end = _ts_to_dt(sub_entity.get("current_end") or sub_entity.get("ended_at"))
+            if period_end is not None:
+                org.current_period_end = period_end
 
     if event_created_at is not None:
         org.last_webhook_event_at = event_created_at

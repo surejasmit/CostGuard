@@ -268,7 +268,12 @@ export function BillingPage() {
         }
       });
     }, 2500);
-    const stopAfter = window.setTimeout(() => window.clearInterval(timer), 45_000);
+    const stopAfter = window.setTimeout(() => {
+      window.clearInterval(timer);
+      setProcessingMsg(
+        "Confirmation is delayed from Razorpay. Your payment is safe — click Verify with Razorpay now or refresh shortly.",
+      );
+    }, 45_000);
     return () => {
       window.clearInterval(timer);
       window.clearTimeout(stopAfter);
@@ -422,7 +427,7 @@ export function BillingPage() {
           className="cg-card border-primary/50 bg-accent/40 p-4 flex flex-wrap items-center justify-between gap-3 text-sm"
         >
           <div>
-            <div className="font-semibold text-foreground">Confirming payment with Razorpay...</div>
+            <div className="font-semibold text-foreground">Activating your plan</div>
             <p className="text-xs text-muted-foreground mt-0.5">{processingMsg}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -445,12 +450,26 @@ export function BillingPage() {
         </div>
       )}
 
-      {billing && (billing.subscription_status === "pending" || billing.subscription_status === "halted") && (
-        <NoticeBanner
-          tone="error"
-          message="Your subscription payment failed or is halted. Paid automation and new remediation requests are paused on Starter limits until a charge succeeds (earlier remediations can still be rolled back)."
-        />
+      {billing && billing.subscription_status === "pending" && billing.effective_plan !== "starter" && billing.grace_period_ends_at && (
+        <div
+          role="status"
+          className="cg-card border-warning/50 bg-warning/10 p-4 text-xs text-foreground"
+        >
+          Renewal payment failed — Razorpay is retrying. Your{" "}
+          <span className="font-semibold">{billing.plan_label}</span> access stays active during
+          the 3-day grace period until{" "}
+          <span className="font-mono">{formatExactTime(billing.grace_period_ends_at)}</span>.
+        </div>
       )}
+
+      {billing &&
+        ((billing.subscription_status === "pending" && billing.effective_plan === "starter") ||
+          billing.subscription_status === "halted") && (
+          <NoticeBanner
+            tone="error"
+            message="Your subscription payment failed or is halted. Paid automation and new remediation requests are paused on Starter limits until a charge succeeds (earlier remediations can still be rolled back)."
+          />
+        )}
 
       {billing && !billing.razorpay_configured && (
         <div className="cg-card border-warning/40 p-4 text-xs text-warning">
@@ -698,7 +717,7 @@ export function BillingPage() {
                     )}
 
                     <ul className="space-y-2 text-xs text-muted-foreground pt-1">
-                      {PLAN_BULLETS[plan.plan].map((b) => (
+                      {(plan.bullets?.length ? plan.bullets : PLAN_BULLETS[plan.plan]).map((b) => (
                         <li key={b} className="flex items-start gap-2">
                           <Check className="h-3.5 w-3.5 text-primary shrink-0 mt-0.5" aria-hidden="true" />
                           <span>{b}</span>

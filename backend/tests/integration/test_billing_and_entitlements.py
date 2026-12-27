@@ -18,7 +18,12 @@ from app.models.organization import Organization, PlanTier
 from app.models.remediation_job import RemediationJob, RemediationStatus
 from app.models.scan_job import ScanJob, ScanStatus, ScanTrigger
 from app.models.scan_schedule import ScheduleCadence, ScanSchedule
-from app.services.entitlements import Feature, count_connected_aws_accounts, has_feature
+from app.services.entitlements import (
+    Feature,
+    count_connected_aws_accounts,
+    has_feature,
+    resolve_effective_tier,
+)
 from app.services.scheduler import SchedulerService
 from app.workers.remediation_worker import RemediationWorker
 from app.workers.scan_worker import ScanWorker
@@ -695,3 +700,244 @@ def test_live_sync_unlocks_growth_and_support_queries_route_to_support_email(
     assert items[0]["id"] == body["id"]
     assert items[0]["status"] == "open"
     assert items[0]["subject"] == "UPI charge deducted twice"
+
+
+def test_lifecycle_grace_period_renewal_duplicate_and_isolation_in_test_mode(
+    client: TestClient,
+    db_session: Session,
+    aws_mocks: dict[str, object],
+    monkeypatch,
+) -> None:
+    _configure_razorpay_settings(monkeypatch)
+    fake_rzp = MagicMock()
+    fake_rzp.create_subscription.side_effect = [
+        {"id": "sub_closed_first"},
+        {"id": "sub_browser_closed"},
+        {"id": "sub_user_b"},
+    ]
+    fake_rzp.cancel_subscription.return_value = {"status": "cancelled"}
+    app.dependency_overrides[get_razorpay_client] = lambda: fake_rzp
+
+    # Live key must be blocked in RAZORPAY_TEST_MODE_ONLY=True
+    settings = get_settings()
+    monkeypatch.setattr(settings, "RAZORPAY_KEY_ID", "rzp_live_forbidden")
+    headers_a, org_a_id = _register_owner(client, "ownera@cg.io", "Org A")
+    blocked_live = client.post(
+        "/api/v1/billing/subscriptions",
+        headers=headers_a,
+        json={"plan": "growth", "billing_cycle": "monthly", "currency": "INR"},
+    )
+    assert blocked_live.status_code == 400
+    monkeypatch.setattr(settings, "RAZORPAY_KEY_ID", _TEST_KEY_ID)
+
+    # 1. Public plans endpoint exposes canonical pricing without auth
+    pub_plans = client.get("/api/v1/billing/plans")
+    assert pub_plans.status_code == 200
+    assert [p["plan"] for p in pub_plans.json()] == ["starter", "growth", "team"]
+
+    # 2. Free user calling every paid API route directly gets HTTP 402
+    conn = _connect_aws_account(client, aws_mocks, headers_a, "Free Tier AWS")
+    assert conn["status_code"] == 200
+    acct_id = conn["account_id"]
+
+    assert (
+        client.post(
+            "/api/v1/schedules",
+            headers=headers_a,
+            json={"aws_account_id": acct_id, "cadence": "daily", "hour_utc": 1},
+        ).status_code
+        == 402
+    )
+    assert (
+        client.post(
+            "/api/v1/notifications",
+            headers=headers_a,
+            json={
+                "name": "Free Blocked Slack",
+                "channel_type": "slack",
+                "target": "https://hooks.slack.com/services/T00/B00/FREE",
+            },
+        ).status_code
+        == 402
+    )
+    assert (
+        client.post(
+            "/api/v1/remediations/evaluate",
+            headers=headers_a,
+            json={"aws_account_id": acct_id},
+        ).status_code
+        == 402
+    )
+    assert (
+        client.put(
+            "/api/v1/policies/delete_volume",
+            headers=headers_a,
+            json={"mode": "auto"},
+        ).status_code
+        == 402
+    )
+    assert (
+        client.put(
+            f"/api/v1/accounts/{acct_id}/attribution/settings",
+            headers=headers_a,
+            json={"tag_keys": ["Owner"], "cost_explorer_enabled": True},
+        ).status_code
+        == 402
+    )
+    assert (
+        client.post(
+            f"/api/v1/accounts/{acct_id}/attribution/send-digest",
+            headers=headers_a,
+        ).status_code
+        == 402
+    )
+    assert (
+        client.post(
+            "/api/v1/users",
+            headers=headers_a,
+            json={
+                "email": "invite@cg.io",
+                "password": "StrongPassword123!",
+                "full_name": "Viewer",
+                "role": "viewer",
+            },
+        ).status_code
+        == 402
+    )
+
+    # 3. Closed checkout without paying -> stays Starter
+    sub1 = client.post(
+        "/api/v1/billing/subscriptions",
+        headers=headers_a,
+        json={"plan": "growth", "billing_cycle": "monthly", "currency": "INR"},
+    )
+    assert sub1.status_code == 201
+    assert client.get("/api/v1/billing", headers=headers_a).json()["effective_plan"] == "starter"
+
+    # 4. Browser closed after paying (no /verify call; webhook alone activates Growth)
+    sub2 = client.post(
+        "/api/v1/billing/subscriptions",
+        headers=headers_a,
+        json={"plan": "growth", "billing_cycle": "monthly", "currency": "INR"},
+    )
+    assert sub2.status_code == 201
+    base_ts = int(datetime.now(UTC).timestamp())
+    period_end_1 = base_ts + 86400 * 30
+    raw_act, sig_act = _sign_webhook(
+        {
+            "event": "subscription.activated",
+            "created_at": base_ts,
+            "payload": {
+                "subscription": {
+                    "entity": {
+                        "id": "sub_browser_closed",
+                        "plan_id": _PLAN_GROWTH_INR_M,
+                        "current_end": period_end_1,
+                        "notes": {"org_id": str(org_a_id)},
+                    }
+                }
+            },
+        }
+    )
+    act_resp = client.post(
+        "/api/v1/billing/webhook",
+        content=raw_act,
+        headers={
+            "X-Razorpay-Signature": sig_act,
+            "X-Razorpay-Event-Id": "evt_browser_closed_act",
+            "Content-Type": "application/json",
+        },
+    )
+    assert act_resp.status_code == 200
+    assert client.get("/api/v1/billing", headers=headers_a).json()["effective_plan"] == "growth"
+
+    # 5. Duplicate active subscription on same plan & cycle is rejected (409)
+    dup_sub = client.post(
+        "/api/v1/billing/subscriptions",
+        headers=headers_a,
+        json={"plan": "growth", "billing_cycle": "monthly", "currency": "INR"},
+    )
+    assert dup_sub.status_code == 409
+
+    # 6. Cross-org isolation: User B cannot verify or touch Org A's subscription
+    headers_b, _org_b_id = _register_owner(client, "ownerb@cg.io", "Org B")
+    client.post(
+        "/api/v1/billing/subscriptions",
+        headers=headers_b,
+        json={"plan": "growth", "billing_cycle": "monthly", "currency": "INR"},
+    )
+    cross_verify = client.post(
+        "/api/v1/billing/verify",
+        headers=headers_b,
+        json={
+            "razorpay_payment_id": "pay_steal_1",
+            "razorpay_subscription_id": "sub_browser_closed",
+            "razorpay_signature": _sign_checkout("pay_steal_1", "sub_browser_closed"),
+        },
+    )
+    assert cross_verify.status_code == 400
+
+    # 7. Failed renewal (`subscription.pending`) gives 3-day grace window, then downgrades to Free
+    fail_ts = base_ts + 60
+    raw_pend, sig_pend = _sign_webhook(
+        {
+            "event": "subscription.pending",
+            "created_at": fail_ts,
+            "payload": {"subscription": {"entity": {"id": "sub_browser_closed"}}},
+        }
+    )
+    pend_resp = client.post(
+        "/api/v1/billing/webhook",
+        content=raw_pend,
+        headers={
+            "X-Razorpay-Signature": sig_pend,
+            "X-Razorpay-Event-Id": "evt_pending_grace",
+            "Content-Type": "application/json",
+        },
+    )
+    assert pend_resp.status_code == 200
+    assert client.get("/api/v1/billing", headers=headers_a).json()["effective_plan"] == "growth"
+
+    org_a = db_session.get(Organization, org_a_id)
+    assert org_a is not None
+    db_session.refresh(org_a)
+    assert org_a.grace_period_ends_at is not None
+    assert resolve_effective_tier(org_a, now=datetime.now(UTC) + timedelta(days=2)) == PlanTier.GROWTH
+    assert resolve_effective_tier(org_a, now=datetime.now(UTC) + timedelta(days=4)) == PlanTier.STARTER
+
+    # 8. Renewal (`subscription.charged`) clears grace window and extends current_period_end
+    renew_ts = fail_ts + 120
+    period_end_2 = base_ts + 86400 * 60
+    raw_renew, sig_renew = _sign_webhook(
+        {
+            "event": "subscription.charged",
+            "created_at": renew_ts,
+            "payload": {
+                "subscription": {
+                    "entity": {
+                        "id": "sub_browser_closed",
+                        "plan_id": _PLAN_GROWTH_INR_M,
+                        "current_end": period_end_2,
+                    }
+                },
+                "payment": {"entity": {"id": "pay_renew_1"}},
+            },
+        }
+    )
+    renew_resp = client.post(
+        "/api/v1/billing/webhook",
+        content=raw_renew,
+        headers={
+            "X-Razorpay-Signature": sig_renew,
+            "X-Razorpay-Event-Id": "evt_renew_ok",
+            "Content-Type": "application/json",
+        },
+    )
+    assert renew_resp.status_code == 200
+    db_session.expire_all()
+    org_a = db_session.get(Organization, org_a_id)
+    assert org_a is not None
+    assert org_a.subscription_status == "active"
+    assert org_a.grace_period_ends_at is None
+    assert resolve_effective_tier(org_a, now=datetime.now(UTC) + timedelta(days=45)) == PlanTier.GROWTH
+    assert resolve_effective_tier(org_a, now=datetime.now(UTC) + timedelta(days=61)) == PlanTier.STARTER
