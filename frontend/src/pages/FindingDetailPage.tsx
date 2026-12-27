@@ -163,7 +163,7 @@ export function FindingDetailPage() {
               <span className="font-mono text-xs text-muted-foreground">{f.resource_type}</span>
               <span className="font-mono text-xs text-muted-foreground">{f.region}</span>
             </div>
-            <h1 className="font-mono text-xl font-bold text-foreground break-all flex items-center gap-2">
+            <h1 className="cg-page-title text-foreground break-all flex items-center gap-2">
               <span>{f.resource_id}</span>
               <CopyButton value={f.resource_id} label="Resource ID" />
             </h1>

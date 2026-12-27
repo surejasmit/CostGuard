@@ -70,7 +70,7 @@ export function AuditLogPage() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 id={headingId} className="text-2xl font-bold tracking-tight text-foreground">
+          <h1 id={headingId} className="cg-page-title text-foreground">
             Immutable Audit Log
           </h1>
           <p className="text-sm text-muted-foreground mt-1">

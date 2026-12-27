@@ -40,7 +40,7 @@ export function ChangelogPage() {
       <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-18 space-y-10">
         <header className="border-b border-border pb-6">
           <p className="cg-eyebrow">Changelog</p>
-          <h1 className="cg-font-display mt-2 text-3xl font-bold tracking-tight text-foreground">
+          <h1 className="cg-display-title mt-2 text-foreground">
             Release notes
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">

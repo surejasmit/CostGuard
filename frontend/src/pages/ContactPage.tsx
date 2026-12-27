@@ -15,7 +15,7 @@ export function ContactPage() {
         <div className="md:col-span-5 space-y-5">
           <div>
             <p className="cg-eyebrow">Contact</p>
-            <h1 className="cg-font-display mt-2 text-3xl font-bold tracking-tight text-foreground">
+            <h1 className="cg-display-title mt-2 text-foreground">
               Talk to engineering
             </h1>
             <p className="mt-2 text-sm text-muted-foreground leading-relaxed">

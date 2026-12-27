@@ -329,7 +329,7 @@ export function PoliciesPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Policies</h1>
+        <h1 className="cg-page-title text-foreground">Policies</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Choose which AWS cleanups notify only, require approval, or execute automatically.
         </p>

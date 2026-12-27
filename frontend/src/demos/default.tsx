@@ -20,7 +20,7 @@ export function ParallaxScrollingDemo() {
         >
           <section id="demo-content" className="mx-auto max-w-4xl px-6 py-24 text-center">
             <p className="cg-eyebrow">CostGuard Parallax Component</p>
-            <h2 className="cg-font-display mt-3 text-3xl font-bold text-foreground">
+            <h2 className="cg-section-title mt-3 text-foreground">
               Scoped GSAP ScrollTrigger + Lenis Hero
             </h2>
             <p className="mt-4 text-muted-foreground leading-relaxed">

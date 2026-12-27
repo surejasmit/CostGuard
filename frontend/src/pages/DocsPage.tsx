@@ -294,7 +294,7 @@ export function DocsPage() {
           <article className="lg:col-span-6 space-y-8 min-w-0">
             <header className="border-b border-border pb-5 space-y-2">
               <div className="cg-eyebrow">{article.group}</div>
-              <h1 className="cg-font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+              <h1 className="cg-page-title text-foreground">
                 {article.title}
               </h1>
               <p className="text-sm text-muted-foreground leading-relaxed">{article.summary}</p>

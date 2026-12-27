@@ -49,7 +49,7 @@ export function SecurityPage() {
         </div>
         <div className="relative max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-18 max-w-3xl">
           <p className="cg-eyebrow">Security Architecture</p>
-          <h1 className="cg-font-display mt-2 text-3xl sm:text-4xl font-bold tracking-tight text-foreground">
+          <h1 className="cg-display-title mt-2 text-foreground">
             Least-privilege IAM roles, ExternalId isolation, and backup-first writes
           </h1>
           <p className="mt-3 text-sm sm:text-base text-muted-foreground leading-relaxed">
@@ -68,7 +68,7 @@ export function SecurityPage() {
       <section className="py-14 border-b border-border bg-card">
         <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
           <div className="max-w-2xl">
-            <h2 className="cg-font-display text-2xl font-bold text-foreground">
+            <h2 className="cg-section-title text-foreground">
               Exact IAM permission boundary
             </h2>
             <p className="text-sm text-muted-foreground mt-1">

@@ -223,7 +223,7 @@ export function LandingPage() {
               <p className="cg-eyebrow">Scanner Coverage</p>
               <h2
                 id="waste-heading"
-                className="cg-font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground"
+                className="cg-section-title text-foreground"
               >
                 {COPY.problem.heading}
               </h2>
@@ -289,7 +289,7 @@ export function LandingPage() {
               <p className="cg-eyebrow">How Cloudora Works</p>
               <h2
                 id="how-heading"
-                className="cg-font-display mt-2 text-2xl sm:text-4xl font-bold tracking-tight text-foreground"
+                className="cg-section-title mt-2 text-foreground"
               >
                 Every action has a dry run, a backup, and an undo.
               </h2>
@@ -300,7 +300,7 @@ export function LandingPage() {
               <div className="py-8 md:py-10 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-start">
                 <div className="lg:col-span-5 space-y-2">
                   <span className="cg-font-mono text-xs font-bold text-primary">01 · CONNECT &amp; SCAN</span>
-                  <h3 className="cg-font-display text-xl sm:text-2xl font-bold text-foreground">
+                  <h3 className="cg-card-title text-xl sm:text-2xl text-foreground">
                     CloudFormation onboarding with ExternalId verification
                   </h3>
                 </div>
@@ -327,7 +327,7 @@ export function LandingPage() {
               <div className="py-8 md:py-10 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-start">
                 <div className="lg:col-span-5 space-y-2">
                   <span className="cg-font-mono text-xs font-bold text-primary">02 · DRY-RUN &amp; GUARDRAILS</span>
-                  <h3 className="cg-font-display text-xl sm:text-2xl font-bold text-foreground">
+                  <h3 className="cg-card-title text-xl sm:text-2xl text-foreground">
                     Preview exact AWS API calls before requesting approval
                   </h3>
                 </div>
@@ -356,7 +356,7 @@ export function LandingPage() {
               >
                 <div className="lg:col-span-5 space-y-2">
                   <span className="cg-font-mono text-xs font-bold text-primary">03 · ATTRIBUTION &amp; AUDIT</span>
-                  <h3 className="cg-font-display text-xl sm:text-2xl font-bold text-foreground">
+                  <h3 className="cg-card-title text-xl sm:text-2xl text-foreground">
                     Route cleanups to the IAM owner who launched the resource
                   </h3>
                 </div>
@@ -397,7 +397,7 @@ export function LandingPage() {
                 <p className="cg-eyebrow">Security Architecture</p>
                 <h2
                   id="security-heading"
-                  className="cg-font-display mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-foreground"
+                  className="cg-section-title mt-2 text-foreground"
                 >
                   Read-only by default. Scoped write role optional.
                 </h2>
@@ -451,7 +451,7 @@ export function LandingPage() {
                   <p className="cg-eyebrow">{COPY.estimator.badge}</p>
                   <h2
                     id="estimator-heading"
-                    className="cg-font-display mt-2 text-2xl sm:text-3xl font-bold text-foreground"
+                    className="cg-section-title mt-2 text-foreground"
                   >
                     {COPY.estimator.heading}
                   </h2>
@@ -576,7 +576,7 @@ export function LandingPage() {
               <p className="cg-eyebrow">FAQ</p>
               <h2
                 id="faq-heading"
-                className="cg-font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground"
+                className="cg-section-title text-foreground"
               >
                 Security and operations questions
               </h2>
@@ -618,7 +618,7 @@ export function LandingPage() {
           <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8">
             <div className="cg-landing-panel p-8 sm:p-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
               <div className="max-w-xl">
-                <h2 className="cg-font-display text-2xl font-bold tracking-tight text-foreground">
+                <h2 className="cg-section-title text-foreground">
                   Audit your enabled AWS regions in read-only mode.
                 </h2>
                 <p className="cg-measure mt-2 text-sm text-muted-foreground">

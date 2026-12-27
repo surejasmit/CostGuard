@@ -7,7 +7,7 @@ export function NotFoundPage() {
     <MarketingShell>
       <div className="max-w-xl mx-auto px-4 sm:px-6 py-24 text-center space-y-5">
         <p className="font-mono text-xs font-bold uppercase tracking-widest text-primary">HTTP 404</p>
-        <h1 className="cg-font-display text-3xl sm:text-4xl font-bold text-foreground">
+        <h1 className="cg-display-title text-foreground">
           Page not found
         </h1>
         <p className="text-sm text-muted-foreground leading-relaxed">
@@ -39,7 +39,7 @@ export function ServerErrorPage({ message }: { message?: string }) {
         <p className="font-mono text-xs font-bold uppercase tracking-widest text-destructive">
           HTTP 500
         </p>
-        <h1 className="cg-font-display text-3xl sm:text-4xl font-bold text-foreground">
+        <h1 className="cg-display-title text-foreground">
           Something broke in the UI
         </h1>
         <p className="text-sm text-muted-foreground leading-relaxed">

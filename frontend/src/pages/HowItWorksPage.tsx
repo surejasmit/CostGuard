@@ -10,7 +10,7 @@ export function HowItWorksPage() {
       <section className="border-b border-border py-14 sm:py-18">
         <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 max-w-3xl">
           <p className="cg-eyebrow">Workflow</p>
-          <h1 className="cg-font-display mt-2 text-3xl sm:text-4xl font-bold tracking-tight text-foreground">
+          <h1 className="cg-display-title mt-2 text-foreground">
             From CloudFormation stack to audited cleanup
           </h1>
           <p className="mt-3 text-sm sm:text-base text-muted-foreground leading-relaxed">

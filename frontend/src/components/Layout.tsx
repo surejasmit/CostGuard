@@ -204,7 +204,7 @@ export function Layout() {
               onMouseEnter={() => prefetchRouteData(to)}
               onFocus={() => prefetchRouteData(to)}
               title={collapsed ? label : undefined}
-              className={`relative flex items-center ${
+              className={`cg-font-subheading relative flex items-center ${
                 collapsed ? "justify-center px-2" : "gap-3 px-3"
               } py-2 rounded-[var(--radius-md)] text-[13px] font-medium transition-colors duration-150 min-h-[40px] ${
                 active

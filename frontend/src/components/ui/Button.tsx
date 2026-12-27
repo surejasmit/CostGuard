@@ -86,7 +86,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       onClick={handleClick}
       whileTap={isDisabled ? undefined : { scale: 0.98 }}
       transition={{ duration: 0.1, ease: "easeOut" }}
-      className={`relative inline-flex items-center justify-center font-medium select-none transition-colors duration-150 disabled:opacity-60 whitespace-nowrap ${VARIANT_STYLES[variant]} ${SIZE_STYLES[size]} ${className}`}
+      className={`cg-font-subheading relative inline-flex items-center justify-center font-semibold select-none transition-colors duration-150 disabled:opacity-60 whitespace-nowrap ${VARIANT_STYLES[variant]} ${SIZE_STYLES[size]} ${className}`}
       {...rest}
     >
       {/* Keep widest label footprint in layout so width does not jump between idle and loading */}

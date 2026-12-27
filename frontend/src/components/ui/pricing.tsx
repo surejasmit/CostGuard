@@ -74,7 +74,7 @@ export function Pricing({
           <p className="cg-eyebrow">{eyebrow}</p>
           <h2
             id={headingId}
-            className="cg-font-display mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-foreground"
+            className="cg-section-title mt-2 text-foreground"
           >
             {title}
           </h2>

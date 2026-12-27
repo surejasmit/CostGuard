@@ -183,7 +183,7 @@ export function OwnersPage() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+            <h1 className="cg-page-title text-foreground">
               Cost by Owner
             </h1>
             {hasDemoAccount && <DemoDataLabel />}

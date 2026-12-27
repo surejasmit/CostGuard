@@ -60,7 +60,7 @@ export function PricingPage() {
       <section className="py-14 sm:py-18 border-b border-border">
         <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 mb-8">
           <p className="cg-eyebrow">Pricing</p>
-          <h1 className="cg-font-display mt-2 text-3xl sm:text-4xl font-bold tracking-tight text-foreground">
+          <h1 className="cg-display-title mt-2 text-foreground">
             Predictable workspace pricing
           </h1>
           <p className="mt-2 text-sm sm:text-base text-muted-foreground max-w-2xl">
@@ -81,7 +81,7 @@ export function PricingPage() {
       <section className="py-16 bg-card">
         <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
           <div>
-            <h2 className="cg-font-display text-2xl font-bold text-foreground">
+            <h2 className="cg-section-title text-foreground">
               Detailed plan limits
             </h2>
             <p className="text-xs sm:text-sm text-muted-foreground mt-1">

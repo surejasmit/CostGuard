@@ -1,29 +1,40 @@
 @import "tailwindcss";
 
-@font-face {
-  font-family: "Plus Jakarta Sans";
-  font-style: normal;
-  font-weight: 400 800;
-  font-display: swap;
-  src: url("/fonts/plus-jakarta-sans-latin.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: "JetBrains Mono";
-  font-style: normal;
-  font-weight: 400 700;
-  font-display: swap;
-  src: url("/fonts/jetbrains-mono-latin.woff2") format("woff2");
-}
-
 /* ============================================================================
    CostGuard Amber Signal Design System — Dark Obsidian Theme
-   Black ground (#000000), obsidian cards (#0A0A0A), Solar Amber primary (#FF941A),
-   burnt copper (#9A4109 / #331704), sunlit gold warning (#FDE047), rose destructive
-   (#FF78A5). All semantic pairs satisfy WCAG AA contrast.
+   Typography: Syne ExtraBold (main headings), Space Grotesk (subheadings &
+   buttons), Inter (body copy) via global CSS variables.
    ============================================================================ */
 :root {
   color-scheme: dark;
+
+  --cg-font-display-family: "Syne", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --cg-font-subheading-family: "Space Grotesk", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --cg-font-body-family: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+
+  --cg-hero-size: clamp(3rem, 12vw, 10rem);
+  --cg-hero-leading: 0.94;
+  --cg-hero-tracking: -0.04em;
+
+  --cg-display-size: clamp(2.125rem, 5vw, 4rem);
+  --cg-display-leading: 1.02;
+  --cg-display-tracking: -0.035em;
+
+  --cg-page-title-size: clamp(1.75rem, 3.2vw, 2.5rem);
+  --cg-page-title-leading: 1.08;
+  --cg-page-title-tracking: -0.03em;
+
+  --cg-subheading-size: clamp(1.25rem, 2.2vw, 1.875rem);
+  --cg-subheading-leading: 1.18;
+  --cg-subheading-tracking: -0.02em;
+
+  --cg-card-title-size: clamp(1rem, 1.3vw, 1.25rem);
+  --cg-body-size: 0.9375rem;
+  --cg-body-leading: 1.6;
+  --cg-display-weight: 800;
+  --cg-subheading-weight: 700;
+  --cg-btn-weight: 600;
+  --cg-heading-effect: none;
 
   --background: #000000;
   --foreground: #f5f5f5;
@@ -197,9 +208,10 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
-  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: var(--cg-font-body-family);
+  --font-display: var(--cg-font-display-family);
+  --font-subheading: var(--cg-font-subheading-family);
+  --font-mono: var(--cg-font-subheading-family);
 
   --radius-sm: 0.375rem;
   --radius-md: 0.5rem;
@@ -218,8 +230,32 @@
     background-color: var(--background);
     color: var(--foreground);
     font-family: var(--font-sans);
-    line-height: 1.5;
+    font-size: var(--cg-body-size);
+    line-height: var(--cg-body-leading);
     margin: 0;
+  }
+
+  h1 {
+    font-family: var(--font-display);
+    font-weight: var(--cg-display-weight);
+    letter-spacing: var(--cg-display-tracking);
+    line-height: var(--cg-display-leading);
+    text-shadow: var(--cg-heading-effect);
+  }
+
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-subheading);
+    font-weight: var(--cg-subheading-weight);
+    letter-spacing: var(--cg-subheading-tracking);
+  }
+
+  button,
+  [role="button"] {
+    font-family: var(--font-subheading);
   }
 
   ::selection {
@@ -249,6 +285,76 @@
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
+}
+
+.cg-font-display {
+  font-family: var(--font-display);
+  font-weight: var(--cg-display-weight);
+  letter-spacing: var(--cg-display-tracking);
+  text-shadow: var(--cg-heading-effect);
+}
+
+.cg-font-subheading {
+  font-family: var(--font-subheading);
+  font-weight: var(--cg-subheading-weight);
+  letter-spacing: var(--cg-subheading-tracking);
+}
+
+.cg-font-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.cg-hero-title {
+  font-family: var(--font-display);
+  font-size: var(--cg-hero-size);
+  font-weight: var(--cg-display-weight);
+  line-height: var(--cg-hero-leading);
+  letter-spacing: var(--cg-hero-tracking);
+  color: var(--foreground);
+  text-shadow: var(--cg-heading-effect);
+  max-width: 100%;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+
+.cg-display-title {
+  font-family: var(--font-display);
+  font-size: var(--cg-display-size);
+  font-weight: var(--cg-display-weight);
+  line-height: var(--cg-display-leading);
+  letter-spacing: var(--cg-display-tracking);
+  color: var(--foreground);
+  text-shadow: var(--cg-heading-effect);
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+
+.cg-page-title {
+  font-family: var(--font-display);
+  font-size: var(--cg-page-title-size);
+  font-weight: var(--cg-display-weight);
+  line-height: var(--cg-page-title-leading);
+  letter-spacing: var(--cg-page-title-tracking);
+  color: var(--foreground);
+  text-shadow: var(--cg-heading-effect);
+}
+
+.cg-section-title {
+  font-family: var(--font-subheading);
+  font-size: var(--cg-subheading-size);
+  font-weight: var(--cg-subheading-weight);
+  line-height: var(--cg-subheading-leading);
+  letter-spacing: var(--cg-subheading-tracking);
+  color: var(--foreground);
+}
+
+.cg-card-title {
+  font-family: var(--font-subheading);
+  font-size: var(--cg-card-title-size);
+  font-weight: var(--cg-subheading-weight);
+  letter-spacing: var(--cg-subheading-tracking);
+  color: var(--foreground);
 }
 
 @supports not (scrollbar-color: auto) {
@@ -311,12 +417,13 @@
 }
 
 .cg-btn-primary {
+  font-family: var(--font-subheading);
   background-color: var(--primary);
   color: var(--primary-foreground);
   border: 1px solid var(--primary);
   border-radius: 9999px;
   min-height: 40px;
-  font-weight: 600;
+  font-weight: var(--cg-btn-weight);
   white-space: nowrap;
   box-shadow: var(--primary-shadow);
   transition: opacity 150ms ease, transform 150ms ease;

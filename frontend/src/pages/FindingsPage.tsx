@@ -448,7 +448,7 @@ export function FindingsPage() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-semibold tracking-tight text-foreground">Findings</h1>
+            <h1 className="cg-page-title text-foreground">Findings</h1>
             {hasDemoAccount && <DemoDataLabel />}
           </div>
           <p className="mt-1 text-sm text-muted-foreground">

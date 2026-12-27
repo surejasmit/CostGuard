@@ -16,7 +16,7 @@ function LegalLayout({
       <article className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-18 space-y-8">
         <header className="border-b border-border pb-6 space-y-2">
           <p className="cg-eyebrow">{eyebrow}</p>
-          <h1 className="cg-font-display text-3xl font-bold tracking-tight text-foreground">{title}</h1>
+          <h1 className="cg-display-title text-foreground">{title}</h1>
           <p className="font-mono text-xs text-muted-foreground">Last updated: {updated}</p>
         </header>
 

@@ -79,9 +79,9 @@ export function AuthShell({
                 <BrandLogo size={32} animate subtitle="AWS Cost Governance" />
 
                 <div className="space-y-1.5">
-                  <h1 className="text-lg font-bold text-foreground">
+                  <h2 className="cg-card-title text-foreground">
                     Read-only by default. Deletes only what you approve.
-                  </h1>
+                  </h2>
                   <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
                     Connect AWS accounts with a scoped IAM role, inspect AWS Price List savings math, and run dry-run previews before changing anything.
                   </p>
@@ -115,9 +115,9 @@ export function AuthShell({
           >
             <div className="flex items-start justify-between gap-4 mb-6">
               <div>
-                <h2 id="auth-form-heading" className="text-xl font-bold text-foreground">
+                <h1 id="auth-form-heading" className="cg-page-title text-foreground">
                   {title}
-                </h2>
+                </h1>
                 <p className="text-xs sm:text-sm text-muted-foreground mt-1">{subtitle}</p>
               </div>
               <Lock className="h-5 w-5 text-muted-foreground shrink-0 mt-1" aria-hidden="true" />

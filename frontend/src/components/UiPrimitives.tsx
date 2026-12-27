@@ -99,9 +99,9 @@ export function ModalDialog({
       <div className="cg-card p-6 shadow-xl">
         <div className="flex items-start justify-between gap-4 border-b border-border pb-4">
           <div>
-            <h1 id={titleId} className="text-lg font-semibold text-foreground">
+            <h2 id={titleId} className="cg-card-title text-foreground">
               {title}
-            </h1>
+            </h2>
             {subtitle && <p className="text-xs text-muted-foreground mt-0.5">{subtitle}</p>}
           </div>
           <button

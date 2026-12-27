@@ -54,7 +54,7 @@ export function StatusPage() {
         <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6">
           <div>
             <p className="cg-eyebrow">Operations</p>
-            <h1 className="cg-font-display mt-2 text-3xl font-bold tracking-tight text-foreground">
+            <h1 className="cg-display-title mt-2 text-foreground">
               System Status
             </h1>
             <p className="mt-2 text-sm text-muted-foreground">

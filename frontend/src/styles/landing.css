@@ -189,7 +189,7 @@
 
 .cg-hero-heading-veil {
   position: relative;
-  max-width: 46rem;
+  max-width: 100%;
 }
 
 .cg-hero-heading-veil::before {
@@ -207,21 +207,11 @@
   pointer-events: none;
 }
 
-.cg-hero-title {
-  font-family: var(--font-display);
-  font-size: clamp(2.125rem, 4vw, 3.375rem);
-  font-weight: 700;
-  line-height: 1.08;
-  letter-spacing: -0.03em;
-  color: var(--foreground);
-  text-wrap: balance;
-}
-
 .cg-hero-subtitle {
   max-width: 65ch;
-  margin-top: 1.25rem;
-  font-size: clamp(1rem, 1.2vw, 1.125rem);
-  line-height: 1.65;
+  margin-top: 1.5rem;
+  font-size: clamp(1rem, 1.25vw, 1.1875rem);
+  line-height: var(--cg-body-leading);
   color: var(--muted-foreground);
   text-wrap: pretty;
 }
@@ -238,8 +228,9 @@
   min-height: 44px;
   padding: 0.625rem 1.5rem;
   border-radius: 8px;
+  font-family: var(--font-subheading);
   font-size: 0.9375rem;
-  font-weight: 600;
+  font-weight: var(--cg-btn-weight);
   color: var(--primary-foreground);
   background-color: var(--primary);
   border: 1px solid var(--primary);
@@ -269,8 +260,9 @@
   min-height: 44px;
   padding: 0.625rem 1.25rem;
   border-radius: 8px;
+  font-family: var(--font-subheading);
   font-size: 0.9375rem;
-  font-weight: 600;
+  font-weight: var(--cg-btn-weight);
   color: var(--foreground);
   background-color: color-mix(in srgb, var(--card) 92%, transparent);
   border: 1px solid var(--border);
@@ -337,16 +329,8 @@
   box-shadow: none;
 }
 
-.cg-font-display {
-  font-family: var(--font-display);
-}
-
-.cg-font-mono {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-}
-
 .cg-eyebrow {
+  font-family: var(--font-subheading);
   font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -439,11 +423,13 @@
 
 .parallax__title {
   font-family: var(--font-display);
-  font-size: clamp(2.15rem, 3.8vw, 3.5rem);
-  font-weight: 700;
-  line-height: 1.08;
-  letter-spacing: -0.03em;
+  font-size: var(--cg-hero-size);
+  font-weight: var(--cg-display-weight);
+  line-height: var(--cg-hero-leading);
+  letter-spacing: var(--cg-hero-tracking);
   color: var(--foreground);
+  text-shadow: var(--cg-heading-effect);
+  overflow-wrap: break-word;
   text-wrap: balance;
 }
 
@@ -493,8 +479,9 @@
   min-height: 44px;
   padding: 0.65rem 1.4rem;
   border-radius: 9999px;
+  font-family: var(--font-subheading);
   font-size: 0.925rem;
-  font-weight: 600;
+  font-weight: var(--cg-btn-weight);
   cursor: pointer;
   color: var(--primary-foreground);
   background-color: var(--primary);
@@ -533,8 +520,9 @@
   min-height: 44px;
   padding: 0.65rem 1.35rem;
   border-radius: 9999px;
+  font-family: var(--font-subheading);
   font-size: 0.925rem;
-  font-weight: 600;
+  font-weight: var(--cg-btn-weight);
   cursor: pointer;
   color: var(--foreground);
   background-color: color-mix(in srgb, var(--foreground) 6%, transparent);
