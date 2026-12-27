@@ -74,7 +74,7 @@ def test_smtp_dispatch_sends_mime_email(monkeypatch) -> None:
             text_body="Hello text",
             html_body="<p>Hello html</p>",
         )
-        smtp_factory.assert_called_once_with("smtp.gmail.com", 587, timeout=8)
+        smtp_factory.assert_called_once_with("smtp.gmail.com", 587, timeout=15)
         smtp_instance.starttls.assert_called_once()
         smtp_instance.login.assert_called_once_with("alerts@example.com", "app-password-here")
         smtp_instance.send_message.assert_called_once()

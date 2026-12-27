@@ -10,7 +10,7 @@ from app.models.attribution import (
 from app.models.audit_log import AuditLog
 from app.models.auth_token import AuthActionToken, AuthTokenPurpose
 from app.models.aws_account import AccountStatus, AWSAccount
-from app.models.billing import BillingWebhookEvent
+from app.models.billing import BillingSupportQuery, BillingWebhookEvent
 from app.models.finding import Finding, FindingStatus, RiskLevel
 from app.models.notification_channel import NotificationChannel, NotificationChannelType
 from app.models.organization import Organization, PlanTier
@@ -30,6 +30,7 @@ __all__ = [
     "AuditLog",
     "AuthActionToken",
     "AuthTokenPurpose",
+    "BillingSupportQuery",
     "BillingWebhookEvent",
     "Finding",
     "FindingStatus",

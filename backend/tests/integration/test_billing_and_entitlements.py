@@ -601,3 +601,97 @@ def test_failed_payment_pauses_premium_cancelled_keeps_until_period_end_and_roll
     rb_resp = client.post(f"/api/v1/remediations/{rem_job.id}/rollback", headers=headers)
     assert rb_resp.status_code == 200, rb_resp.text
     assert rb_resp.json()["status"] == "rolled_back"
+
+
+def test_live_sync_unlocks_growth_and_support_queries_route_to_support_email(
+    client: TestClient,
+    monkeypatch,
+) -> None:
+    settings = get_settings()
+    monkeypatch.setattr(settings, "RAZORPAY_KEY_ID", "rzp_live_test_123")
+    monkeypatch.setattr(settings, "RAZORPAY_KEY_SECRET", "rzp_live_secret_456")
+    monkeypatch.setattr(settings, "RAZORPAY_WEBHOOK_SECRET", _TEST_WEBHOOK_SECRET)
+    monkeypatch.setattr(settings, "RAZORPAY_TEST_MODE_ONLY", False)
+    monkeypatch.setattr(settings, "RAZORPAY_PLAN_ID_GROWTH_MONTHLY_INR", _PLAN_GROWTH_INR_M)
+    monkeypatch.setattr(settings, "BILLING_SUPPORT_EMAIL", "support@saveyourcred.com")
+
+    fake_rzp = MagicMock()
+    fake_rzp.create_subscription.return_value = {"id": "sub_live_sync_1"}
+    fake_rzp.fetch_subscription.side_effect = [
+        {
+            "id": "sub_live_sync_1",
+            "status": "created",
+            "paid_count": 0,
+            "plan_id": _PLAN_GROWTH_INR_M,
+        },
+        {
+            "id": "sub_live_sync_1",
+            "status": "active",
+            "paid_count": 1,
+            "plan_id": _PLAN_GROWTH_INR_M,
+            "current_end": int((datetime.now(UTC) + timedelta(days=30)).timestamp()),
+        },
+    ]
+    app.dependency_overrides[get_razorpay_client] = lambda: fake_rzp
+
+    headers, _org_id = _register_owner(client, "liveowner@cg.io", "Live Money Org")
+
+    # Live key allowed when RAZORPAY_TEST_MODE_ONLY=False
+    sub = client.post(
+        "/api/v1/billing/subscriptions",
+        headers=headers,
+        json={"plan": "growth", "billing_cycle": "monthly", "currency": "INR"},
+    )
+    assert sub.status_code == 201
+    assert sub.json()["key_id"] == "rzp_live_test_123"
+
+    # Unpaid subscription stays Starter on sync
+    sync_unpaid = client.post("/api/v1/billing/sync", headers=headers)
+    assert sync_unpaid.status_code == 200
+    assert sync_unpaid.json()["unlocked"] is False
+    assert sync_unpaid.json()["effective_plan"] == "starter"
+
+    # Paid live subscription unlocks Growth (10 accounts) even before webhook arrives
+    sync_paid = client.post("/api/v1/billing/sync", headers=headers)
+    assert sync_paid.status_code == 200
+    assert sync_paid.json()["unlocked"] is True
+    assert sync_paid.json()["effective_plan"] == "growth"
+
+    billing = client.get("/api/v1/billing", headers=headers).json()
+    assert billing["effective_plan"] == "growth"
+    assert billing["account_limit"] == 10
+    assert billing["support_email"] == "support@saveyourcred.com"
+
+    # Submitting a payment support query sends email to support@saveyourcred.com and stores status
+    email_mock = MagicMock(return_value="sent")
+    monkeypatch.setattr("app.api.v1.billing.send_billing_support_email", email_mock)
+
+    created = client.post(
+        "/api/v1/billing/support-queries",
+        headers=headers,
+        json={
+            "category": "payment_failed",
+            "subject": "UPI charge deducted twice",
+            "message": "My UPI payment succeeded on bank app but billing page took a moment.",
+            "razorpay_payment_id": "pay_live_98765",
+        },
+    )
+    assert created.status_code == 201, created.text
+    body = created.json()
+    assert body["status"] == "open"
+    assert body["email_delivery_status"] == "sent"
+    assert body["support_email"] == "support@saveyourcred.com"
+    assert body["razorpay_payment_id"] == "pay_live_98765"
+    assert body["plan_at_submission"] == "growth"
+
+    email_mock.assert_called_once()
+    assert email_mock.call_args.kwargs["to_email"] == "support@saveyourcred.com"
+    assert email_mock.call_args.kwargs["reply_to"] == "liveowner@cg.io"
+
+    listed = client.get("/api/v1/billing/support-queries", headers=headers)
+    assert listed.status_code == 200
+    items = listed.json()
+    assert len(items) == 1
+    assert items[0]["id"] == body["id"]
+    assert items[0]["status"] == "open"
+    assert items[0]["subject"] == "UPI charge deducted twice"

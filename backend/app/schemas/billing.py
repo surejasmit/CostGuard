@@ -69,4 +69,43 @@ class BillingStatusResponse(BaseModel):
     razorpay_configured: bool
     test_mode_only: bool
     is_owner: bool
+    support_email: str
     plans: list[BillingPlanCatalogItem]
+
+
+class SyncSubscriptionResponse(BaseModel):
+    status: str
+    effective_plan: str
+    plan_label: str
+    unlocked: bool
+    message: str
+
+
+class CreateBillingSupportQueryRequest(BaseModel):
+    category: Literal[
+        "payment_failed",
+        "plan_not_unlocked",
+        "double_charge",
+        "invoice_refund",
+        "other",
+    ] = "payment_failed"
+    subject: str = Field(min_length=3, max_length=160)
+    message: str = Field(min_length=10, max_length=4000)
+    razorpay_payment_id: str | None = Field(default=None, max_length=64)
+
+
+class BillingSupportQueryItem(BaseModel):
+    id: str
+    category: str
+    subject: str
+    message: str
+    user_email: str
+    razorpay_payment_id: str | None = None
+    razorpay_subscription_id: str | None = None
+    plan_at_submission: str
+    subscription_status_at_submission: str
+    status: str
+    email_delivery_status: str
+    support_email: str
+    created_at: datetime
+    updated_at: datetime

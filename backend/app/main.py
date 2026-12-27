@@ -35,9 +35,11 @@ async def _lifespan(_app: FastAPI):
     if settings.ENVIRONMENT != "test":
         try:
             from app.db.session import engine
+            from app.models.billing import BillingSupportQuery
 
             with engine.connect() as conn:
                 conn.execute(text("SELECT 1"))
+            BillingSupportQuery.__table__.create(bind=engine, checkfirst=True)
         except Exception:
             pass
     yield

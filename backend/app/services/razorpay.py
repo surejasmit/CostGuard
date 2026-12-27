@@ -135,6 +135,26 @@ class RazorpayClient:
             )
         return resp.json()
 
+    def fetch_subscription(self, *, subscription_id: str) -> dict[str, Any]:
+        key_id, key_secret = get_razorpay_credentials()
+        resp = httpx.get(
+            f"{_RAZORPAY_API_BASE}/subscriptions/{subscription_id}",
+            auth=(key_id, key_secret),
+            timeout=12.0,
+        )
+        if resp.status_code >= 400:
+            logger.warning(
+                "Razorpay fetch_subscription failed for %s (%s): %s",
+                subscription_id,
+                resp.status_code,
+                resp.text,
+            )
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail="Unable to fetch subscription status from Razorpay.",
+            )
+        return resp.json()
+
     def cancel_subscription(
         self, *, subscription_id: str, cancel_at_cycle_end: bool = True
     ) -> dict[str, Any]:

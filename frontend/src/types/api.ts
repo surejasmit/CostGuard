@@ -396,7 +396,40 @@ export interface BillingStatusResponse {
   razorpay_configured: boolean;
   test_mode_only: boolean;
   is_owner: boolean;
+  support_email: string;
   plans: BillingPlanCatalogItem[];
+}
+
+export interface SyncSubscriptionResponse {
+  status: string;
+  effective_plan: BillingPlanTier;
+  plan_label: string;
+  unlocked: boolean;
+  message: string;
+}
+
+export type BillingSupportCategory =
+  | "payment_failed"
+  | "plan_not_unlocked"
+  | "double_charge"
+  | "invoice_refund"
+  | "other";
+
+export interface BillingSupportQueryItem {
+  id: string;
+  category: BillingSupportCategory | string;
+  subject: string;
+  message: string;
+  user_email: string;
+  razorpay_payment_id: string | null;
+  razorpay_subscription_id: string | null;
+  plan_at_submission: string;
+  subscription_status_at_submission: string;
+  status: "open" | "in_review" | "resolved" | string;
+  email_delivery_status: "sent" | "queued" | "failed" | "skipped" | string;
+  support_email: string;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface CreateSubscriptionResponse {

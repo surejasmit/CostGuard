@@ -9,21 +9,25 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, require_roles
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
 from app.db.session import get_db
-from app.models.billing import BillingWebhookEvent
+from app.models.billing import BillingSupportQuery, BillingWebhookEvent
 from app.models.organization import Organization, PlanTier
 from app.models.user import User, UserRole
 from app.schemas.billing import (
     BillingPlanCatalogItem,
     BillingStatusResponse,
+    BillingSupportQueryItem,
     CancelSubscriptionResponse,
+    CreateBillingSupportQueryRequest,
     CreateSubscriptionRequest,
     CreateSubscriptionResponse,
+    SyncSubscriptionResponse,
     VerifyPaymentRequest,
     VerifyPaymentResponse,
 )
 from app.services.audit import record_audit_event
+from app.services.auth_emails import render_billing_support_email, send_billing_support_email
 from app.services.cache import invalidate_org_cache
 from app.services.entitlements import (
     PLAN_DEFINITIONS,
@@ -60,6 +64,46 @@ def _ts_to_dt(raw: Any) -> datetime | None:
 
 def _ensure_utc(dt: datetime) -> datetime:
     return dt if dt.tzinfo is not None else dt.replace(tzinfo=UTC)
+
+
+def _activate_subscription_for_org(
+    *,
+    org: Organization,
+    sub_id: str,
+    rzp_plan_id: str,
+    period_end: datetime | None,
+    rzp: RazorpayClient,
+    settings: Settings,
+) -> tuple[PlanTier, str]:
+    resolved = resolve_plan_from_razorpay_id(rzp_plan_id, settings)
+    if not resolved:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unrecognized Razorpay plan_id '{rzp_plan_id}'",
+        )
+    tier, cycle, _currency = resolved
+
+    old_sub_id = org.razorpay_subscription_id
+    if (
+        old_sub_id
+        and old_sub_id != sub_id
+        and org.subscription_status in {"active", "authenticated", "pending", "cancelled"}
+    ):
+        try:
+            rzp.cancel_subscription(subscription_id=old_sub_id, cancel_at_cycle_end=False)
+        except HTTPException:
+            logger.warning("Failed cancelling replaced subscription %s", old_sub_id)
+
+    org.plan = tier.value
+    org.billing_cycle = cycle
+    org.razorpay_plan_id = rzp_plan_id
+    org.razorpay_subscription_id = sub_id
+    if org.pending_razorpay_subscription_id == sub_id:
+        org.pending_razorpay_subscription_id = None
+    org.subscription_status = "active"
+    if period_end is not None:
+        org.current_period_end = period_end
+    return tier, cycle
 
 
 @router.get("", response_model=BillingStatusResponse)
@@ -122,6 +166,7 @@ def get_billing_status(
         razorpay_configured=razorpay_configured,
         test_mode_only=settings.RAZORPAY_TEST_MODE_ONLY,
         is_owner=current_user.role == UserRole.OWNER,
+        support_email=settings.BILLING_SUPPORT_EMAIL,
         plans=catalog,
     )
 
@@ -286,6 +331,182 @@ def verify_subscription_payment(
     )
 
 
+@router.post("/sync", response_model=SyncSubscriptionResponse)
+def sync_subscription_status(
+    current_user: User = Depends(require_roles(UserRole.OWNER)),
+    db: Session = Depends(get_db),
+    rzp: RazorpayClient = Depends(get_razorpay_client),
+) -> SyncSubscriptionResponse:
+    """Reconcile the workspace subscription directly with Razorpay API if webhook was delayed."""
+    settings = get_settings()
+    org = db.scalar(
+        select(Organization).where(Organization.id == current_user.org_id).with_for_update()
+    )
+    if not org:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Organization not found")
+
+    sub_id = org.pending_razorpay_subscription_id or org.razorpay_subscription_id
+    if not sub_id:
+        _, plan_def = get_org_entitlements(db, org.id)
+        return SyncSubscriptionResponse(
+            status=org.subscription_status,
+            effective_plan=plan_def.tier.value,
+            plan_label=plan_def.label,
+            unlocked=False,
+            message="No Razorpay subscription is linked to this workspace yet.",
+        )
+
+    sub_data = rzp.fetch_subscription(subscription_id=sub_id)
+    remote_status = str(sub_data.get("status") or "").lower()
+    paid_count = int(sub_data.get("paid_count") or 0)
+    rzp_plan_id = str(sub_data.get("plan_id") or "")
+
+    unlocked = False
+    if remote_status == "active" and paid_count >= 1 and rzp_plan_id:
+        period_end = _ts_to_dt(sub_data.get("current_end") or sub_data.get("charge_at"))
+        tier, _cycle = _activate_subscription_for_org(
+            org=org,
+            sub_id=sub_id,
+            rzp_plan_id=rzp_plan_id,
+            period_end=period_end,
+            rzp=rzp,
+            settings=settings,
+        )
+        record_audit_event(
+            db,
+            org_id=org.id,
+            actor_user_id=current_user.id,
+            action="billing.subscription_synced",
+            target_type="organization",
+            target_id=str(org.id),
+            details={"subscription_id": sub_id, "plan": tier.value, "paid_count": paid_count},
+        )
+        db.commit()
+        invalidate_org_cache(org.id)
+        unlocked = True
+
+    _, plan_def = get_org_entitlements(db, org.id)
+    if unlocked:
+        msg = f"{plan_def.label} plan confirmed active with Razorpay."
+    elif remote_status in {"created", "authenticated"}:
+        msg = "Razorpay is still finalizing the initial charge. Please check again in a moment."
+    else:
+        msg = f"Latest Razorpay subscription status: {remote_status or org.subscription_status}."
+
+    return SyncSubscriptionResponse(
+        status=org.subscription_status,
+        effective_plan=plan_def.tier.value,
+        plan_label=plan_def.label,
+        unlocked=unlocked,
+        message=msg,
+    )
+
+
+def _to_support_query_item(q: BillingSupportQuery) -> BillingSupportQueryItem:
+    return BillingSupportQueryItem(
+        id=str(q.id),
+        category=q.category,
+        subject=q.subject,
+        message=q.message,
+        user_email=q.user_email,
+        razorpay_payment_id=q.razorpay_payment_id,
+        razorpay_subscription_id=q.razorpay_subscription_id,
+        plan_at_submission=q.plan_at_submission,
+        subscription_status_at_submission=q.subscription_status_at_submission,
+        status=q.status,
+        email_delivery_status=q.email_delivery_status,
+        support_email=q.support_email,
+        created_at=q.created_at,
+        updated_at=q.updated_at,
+    )
+
+
+@router.get("/support-queries", response_model=list[BillingSupportQueryItem])
+def list_billing_support_queries(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[BillingSupportQueryItem]:
+    rows = db.scalars(
+        select(BillingSupportQuery)
+        .where(BillingSupportQuery.org_id == current_user.org_id)
+        .order_by(BillingSupportQuery.created_at.desc())
+        .limit(25)
+    ).all()
+    return [_to_support_query_item(r) for r in rows]
+
+
+@router.post("/support-queries", response_model=BillingSupportQueryItem, status_code=201)
+def create_billing_support_query(
+    payload: CreateBillingSupportQueryRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> BillingSupportQueryItem:
+    settings = get_settings()
+    org, plan_def = get_org_entitlements(db, current_user.org_id)
+    support_email = settings.BILLING_SUPPORT_EMAIL.strip() or "support@saveyourcred.com"
+    sub_id = org.pending_razorpay_subscription_id or org.razorpay_subscription_id
+    payment_id = (payload.razorpay_payment_id or "").strip() or None
+
+    query = BillingSupportQuery(
+        id=uuid.uuid4(),
+        org_id=org.id,
+        user_id=current_user.id,
+        user_email=current_user.email,
+        user_name=current_user.full_name,
+        category=payload.category,
+        subject=payload.subject.strip(),
+        message=payload.message.strip(),
+        razorpay_payment_id=payment_id,
+        razorpay_subscription_id=sub_id,
+        plan_at_submission=plan_def.tier.value,
+        subscription_status_at_submission=org.subscription_status,
+        status="open",
+        email_delivery_status="queued",
+        support_email=support_email,
+    )
+    db.add(query)
+    db.flush()
+
+    subj, text_body, html_body = render_billing_support_email(
+        ticket_id=str(query.id),
+        user_name=current_user.full_name,
+        user_email=current_user.email,
+        org_name=org.name,
+        org_id=str(org.id),
+        category=query.category,
+        issue_subject=query.subject,
+        issue_message=query.message,
+        plan_label=plan_def.label,
+        subscription_status=org.subscription_status,
+        razorpay_subscription_id=sub_id,
+        razorpay_payment_id=payment_id,
+    )
+    query.email_delivery_status = send_billing_support_email(
+        to_email=support_email,
+        subject=subj,
+        text_body=text_body,
+        html_body=html_body,
+        reply_to=current_user.email,
+    )
+
+    record_audit_event(
+        db,
+        org_id=org.id,
+        actor_user_id=current_user.id,
+        action="billing.support_query_created",
+        target_type="billing_support_query",
+        target_id=str(query.id),
+        details={
+            "category": query.category,
+            "support_email": support_email,
+            "email_delivery_status": query.email_delivery_status,
+        },
+    )
+    db.commit()
+    db.refresh(query)
+    return _to_support_query_item(query)
+
+
 @router.post("/cancel", response_model=CancelSubscriptionResponse)
 def cancel_active_subscription(
     current_user: User = Depends(require_roles(UserRole.OWNER)),
@@ -434,36 +655,15 @@ async def razorpay_webhook(
 
     if event_type in {"subscription.charged", "subscription.activated"}:
         rzp_plan_id = str(sub_entity.get("plan_id") or "")
-        resolved = resolve_plan_from_razorpay_id(rzp_plan_id, settings)
-        if not resolved:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Unrecognized Razorpay plan_id '{rzp_plan_id}'",
-            )
-        tier, cycle, _currency = resolved
-
-        old_sub_id = org.razorpay_subscription_id
-        if old_sub_id and old_sub_id != sub_id and org.subscription_status in {
-            "active",
-            "authenticated",
-            "pending",
-            "cancelled",
-        }:
-            try:
-                rzp.cancel_subscription(subscription_id=old_sub_id, cancel_at_cycle_end=False)
-            except HTTPException:
-                logger.warning("Failed cancelling replaced subscription %s", old_sub_id)
-
-        org.plan = tier.value
-        org.billing_cycle = cycle
-        org.razorpay_plan_id = rzp_plan_id
-        org.razorpay_subscription_id = sub_id
-        if org.pending_razorpay_subscription_id == sub_id:
-            org.pending_razorpay_subscription_id = None
-        org.subscription_status = "active"
         period_end = _ts_to_dt(sub_entity.get("current_end") or sub_entity.get("charge_at"))
-        if period_end is not None:
-            org.current_period_end = period_end
+        _activate_subscription_for_org(
+            org=org,
+            sub_id=sub_id,
+            rzp_plan_id=rzp_plan_id,
+            period_end=period_end,
+            rzp=rzp,
+            settings=settings,
+        )
 
     elif event_type == "subscription.pending":
         if sub_id == org.razorpay_subscription_id:

@@ -44,6 +44,7 @@ export const queryKeys = {
   attributionSettings: (accountId: string) => ["attribution", accountId, "settings"] as const,
   ownerMappings: (accountId: string) => ["attribution", accountId, "mappings"] as const,
   billing: ["billing"] as const,
+  billingSupportQueries: ["billing", "support-queries"] as const,
 };
 
 export function prefetchRouteData(route: string): void {

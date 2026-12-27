@@ -119,6 +119,7 @@ class Settings(BaseSettings):
 
     FRONTEND_BASE_URL: str = "http://localhost:5173"
     EMAIL_FROM: str | None = None
+    BILLING_SUPPORT_EMAIL: str = "support@saveyourcred.com"
     SES_SENDER_EMAIL: str = "alerts@costguard.local"
     NOTIFICATIONS_ENABLED: bool = True
 

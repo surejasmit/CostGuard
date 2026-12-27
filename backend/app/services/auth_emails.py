@@ -312,6 +312,68 @@ def render_password_reset_email(*, full_name: str, reset_url: str) -> tuple[str,
     return subject, text_body, html_body
 
 
+def render_billing_support_email(
+    *,
+    ticket_id: str,
+    user_name: str,
+    user_email: str,
+    org_name: str,
+    org_id: str,
+    category: str,
+    issue_subject: str,
+    issue_message: str,
+    plan_label: str,
+    subscription_status: str,
+    razorpay_subscription_id: str | None = None,
+    razorpay_payment_id: str | None = None,
+) -> tuple[str, str, str]:
+    subject = f"[Cloudora Billing Support #{ticket_id[:8]}] {issue_subject.strip()}"
+    safe_msg = html.escape(issue_message.strip()).replace("\n", "<br>")
+    details: list[tuple[str, str]] = [
+        ("Ticket ID", ticket_id),
+        ("Customer", f"{user_name} ({user_email})"),
+        ("Organization", f"{org_name} ({org_id})"),
+        ("Category", category.replace("_", " ").title()),
+        ("Current Plan", f"{plan_label} ({subscription_status})"),
+    ]
+    if razorpay_subscription_id:
+        details.append(("Subscription ID", razorpay_subscription_id))
+    if razorpay_payment_id:
+        details.append(("Payment ID", razorpay_payment_id))
+
+    text_body = (
+        f"Cloudora Billing Support Query\n\n"
+        f"Ticket ID: {ticket_id}\n"
+        f"Customer: {user_name} <{user_email}>\n"
+        f"Organization: {org_name} ({org_id})\n"
+        f"Category: {category}\n"
+        f"Plan / Status: {plan_label} / {subscription_status}\n"
+        f"Subscription ID: {razorpay_subscription_id or '-'}\n"
+        f"Payment ID: {razorpay_payment_id or '-'}\n\n"
+        f"Subject: {issue_subject.strip()}\n"
+        f"Issue Details:\n{issue_message.strip()}\n"
+    )
+    html_body = _render_cloudora_email_shell(
+        badge="Billing Support",
+        title=f"Payment query: {issue_subject.strip()}",
+        greeting_name="Support Team",
+        intro_html=(
+            '<p style="margin:0 0 12px">A user submitted a payment or subscription support query '
+            "from Cloudora Billing.</p>"
+            f'<div style="padding:14px;border-radius:10px;background-color:#141416;'
+            f'border:1px solid #262629;color:#F5F5F5;font-size:14px">{safe_msg}</div>'
+        ),
+        cta_label=f"Reply to {user_email}",
+        cta_url=f"mailto:{user_email}?subject={html.escape(f'Re: {subject}')}",
+        details=details,
+        secondary_note_html=(
+            '<p style="margin:0;font-size:13px;color:#A3A3A3">'
+            "Replying to this email will address the customer's registered email directly.</p>"
+        ),
+    )
+    return subject, text_body, html_body
+
+
 def _resolve_sender(settings: Settings) -> str:
     if settings.EMAIL_FROM and settings.EMAIL_FROM.strip():
         return settings.EMAIL_FROM.strip()
@@ -321,12 +383,20 @@ def _resolve_sender(settings: Settings) -> str:
 
 
 def _build_mime_message(
-    *, sender: str, to_email: str, subject: str, text_body: str, html_body: str
+    *,
+    sender: str,
+    to_email: str,
+    subject: str,
+    text_body: str,
+    html_body: str,
+    reply_to: str | None = None,
 ) -> EmailMessage:
     msg = EmailMessage()
     msg["From"] = sender
     msg["To"] = to_email
     msg["Subject"] = subject
+    if reply_to and reply_to.strip():
+        msg["Reply-To"] = reply_to.strip()
     msg.set_content(text_body)
     msg.add_alternative(html_body, subtype="html")
 
@@ -348,18 +418,44 @@ def _build_mime_message(
 
 
 def _send_via_resend(
-    *, api_key: str, sender: str, to_email: str, subject: str, text_body: str, html_body: str
+    *,
+    api_key: str,
+    sender: str,
+    to_email: str,
+    subject: str,
+    text_body: str,
+    html_body: str,
+    reply_to: str | None = None,
 ) -> None:
+    payload: dict[str, Any] = {
+        "from": sender,
+        "to": [to_email],
+        "subject": subject,
+        "text": text_body,
+        "html": html_body,
+    }
+    if reply_to and reply_to.strip():
+        payload["reply_to"] = reply_to.strip()
+
+    attachments: list[dict[str, str]] = []
+    for cid, filename in _INLINE_ASSETS:
+        if f"cid:{cid}" in html_body:
+            asset_bytes = _load_email_asset(filename)
+            if asset_bytes:
+                attachments.append(
+                    {
+                        "filename": filename,
+                        "content": base64.b64encode(asset_bytes).decode("ascii"),
+                        "content_id": cid,
+                    }
+                )
+    if attachments:
+        payload["attachments"] = attachments
+
     resp = httpx.post(
         "https://api.resend.com/emails",
         headers={"Authorization": f"Bearer {api_key}"},
-        json={
-            "from": sender,
-            "to": [to_email],
-            "subject": subject,
-            "text": text_body,
-            "html": html_body,
-        },
+        json=payload,
         timeout=8.0,
     )
     if resp.status_code >= 400:
@@ -378,6 +474,7 @@ def _send_via_gmail_api(
     subject: str,
     text_body: str,
     html_body: str,
+    reply_to: str | None = None,
 ) -> None:
     token_resp = httpx.post(
         "https://oauth2.googleapis.com/token",
@@ -402,6 +499,7 @@ def _send_via_gmail_api(
         subject=subject,
         text_body=text_body,
         html_body=html_body,
+        reply_to=reply_to,
     )
     raw_msg = base64.urlsafe_b64encode(msg.as_bytes()).decode("ascii")
 
@@ -430,6 +528,7 @@ def _send_via_smtp(
     subject: str,
     text_body: str,
     html_body: str,
+    reply_to: str | None = None,
 ) -> None:
     msg = _build_mime_message(
         sender=sender,
@@ -437,17 +536,18 @@ def _send_via_smtp(
         subject=subject,
         text_body=text_body,
         html_body=html_body,
+        reply_to=reply_to,
     )
 
     tls_ctx = _build_ssl_context()
     if settings.SMTP_PORT == 465:
         with smtplib.SMTP_SSL(
-            settings.SMTP_HOST or "", settings.SMTP_PORT, context=tls_ctx, timeout=8
+            settings.SMTP_HOST or "", settings.SMTP_PORT, context=tls_ctx, timeout=15
         ) as srv:
             srv.login(settings.SMTP_USER or "", settings.SMTP_PASSWORD or "")
             srv.send_message(msg)
     else:
-        with smtplib.SMTP(settings.SMTP_HOST or "", settings.SMTP_PORT, timeout=8) as srv:
+        with smtplib.SMTP(settings.SMTP_HOST or "", settings.SMTP_PORT, timeout=15) as srv:
             if settings.SMTP_USE_TLS:
                 srv.starttls(context=tls_ctx)
             srv.login(settings.SMTP_USER or "", settings.SMTP_PASSWORD or "")
@@ -456,8 +556,13 @@ def _send_via_smtp(
 
 
 def _send_auth_email_sync(
-    *, to_email: str, subject: str, text_body: str, html_body: str
-) -> None:
+    *,
+    to_email: str,
+    subject: str,
+    text_body: str,
+    html_body: str,
+    reply_to: str | None = None,
+) -> bool:
     settings = get_settings()
     sender = _resolve_sender(settings)
 
@@ -474,8 +579,9 @@ def _send_auth_email_sync(
                 subject=subject,
                 text_body=text_body,
                 html_body=html_body,
+                reply_to=reply_to,
             )
-            return
+            return True
 
         if settings.RESEND_API_KEY:
             _send_via_resend(
@@ -485,8 +591,9 @@ def _send_auth_email_sync(
                 subject=subject,
                 text_body=text_body,
                 html_body=html_body,
+                reply_to=reply_to,
             )
-            return
+            return True
 
         if settings.SMTP_HOST and settings.SMTP_USER and settings.SMTP_PASSWORD:
             _send_via_smtp(
@@ -496,8 +603,9 @@ def _send_auth_email_sync(
                 subject=subject,
                 text_body=text_body,
                 html_body=html_body,
+                reply_to=reply_to,
             )
-            return
+            return True
 
         kwargs: dict[str, Any] = {
             "region_name": settings.AWS_REGION,
@@ -506,20 +614,67 @@ def _send_auth_email_sync(
         if settings.AWS_ENDPOINT_URL:
             kwargs["endpoint_url"] = settings.AWS_ENDPOINT_URL
         ses = _build_boto_session().client("ses", **kwargs)
-        ses.send_email(
-            Source=sender,
-            Destination={"ToAddresses": [to_email]},
-            Message={
+        ses_kwargs: dict[str, Any] = {
+            "Source": sender,
+            "Destination": {"ToAddresses": [to_email]},
+            "Message": {
                 "Subject": {"Data": subject, "Charset": "UTF-8"},
                 "Body": {
                     "Text": {"Data": text_body, "Charset": "UTF-8"},
                     "Html": {"Data": html_body, "Charset": "UTF-8"},
                 },
             },
-        )
+        }
+        if reply_to and reply_to.strip():
+            ses_kwargs["ReplyToAddresses"] = [reply_to.strip()]
+        ses.send_email(**ses_kwargs)
         logger.info("Auth email delivered via AWS SES to %s", to_email)
+        return True
     except (ClientError, BotoCoreError, httpx.HTTPError, smtplib.SMTPException, OSError) as exc:
         logger.warning("Auth email delivery failed for %s: %s", to_email, exc)
+        return False
+
+
+def send_billing_support_email(
+    *,
+    to_email: str,
+    subject: str,
+    text_body: str,
+    html_body: str,
+    reply_to: str,
+) -> str:
+    """Deliver a billing support query to support@saveyourcred.com and report status."""
+    settings = get_settings()
+    normalized = to_email.lower().strip()
+    if settings.ENVIRONMENT.lower() not in _PROD_ENVS:
+        _DEV_OUTBOX.append(
+            {
+                "to_email": normalized,
+                "subject": subject,
+                "text_body": text_body,
+                "action_url": None,
+            }
+        )
+
+    if settings.ENVIRONMENT == "test":
+        return "skipped"
+
+    has_direct_provider = bool(
+        (settings.GMAIL_CLIENT_ID and settings.GMAIL_CLIENT_SECRET and settings.GMAIL_REFRESH_TOKEN)
+        or settings.RESEND_API_KEY
+        or (settings.SMTP_HOST and settings.SMTP_USER and settings.SMTP_PASSWORD)
+    )
+    if not settings.NOTIFICATIONS_ENABLED and not has_direct_provider:
+        return "skipped"
+
+    delivered = _send_auth_email_sync(
+        to_email=normalized,
+        subject=subject,
+        text_body=text_body,
+        html_body=html_body,
+        reply_to=reply_to,
+    )
+    return "sent" if delivered else "failed"
 
 
 def dispatch_auth_email(

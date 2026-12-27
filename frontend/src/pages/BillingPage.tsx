@@ -1,5 +1,5 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Check, CreditCard, ExternalLink, Lock, ShieldCheck } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Check, CreditCard, ExternalLink, LifeBuoy, Lock, Mail, RefreshCw, ShieldCheck } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -15,8 +15,11 @@ import type {
   BillingCycle,
   BillingPlanCatalogItem,
   BillingPlanTier,
+  BillingSupportCategory,
+  BillingSupportQueryItem,
   CancelSubscriptionResponse,
   CreateSubscriptionResponse,
+  SyncSubscriptionResponse,
   VerifyPaymentResponse,
 } from "../types/api";
 
@@ -105,6 +108,42 @@ function statusLabel(status: string): string {
   return map[status] ?? status;
 }
 
+function queryStatusTone(status: string): "lime" | "amber" | "rose" | "neutral" {
+  if (status === "resolved") return "lime";
+  if (status === "open" || status === "in_review") return "amber";
+  return "neutral";
+}
+
+function queryStatusLabel(status: string): string {
+  const map: Record<string, string> = {
+    open: "Open",
+    in_review: "In review",
+    resolved: "Resolved",
+  };
+  return map[status] ?? status;
+}
+
+function emailDeliveryTone(status: string): "lime" | "amber" | "rose" | "neutral" {
+  if (status === "sent") return "lime";
+  if (status === "failed") return "rose";
+  return "neutral";
+}
+
+function emailDeliveryLabel(status: string, supportEmail: string): string {
+  if (status === "sent") return `Emailed to ${supportEmail}`;
+  if (status === "failed") return "Email failed (ticket saved)";
+  if (status === "queued") return "Queued";
+  return "Saved";
+}
+
+const SUPPORT_CATEGORIES: Array<{ value: BillingSupportCategory; label: string }> = [
+  { value: "payment_failed", label: "Payment failed or pending" },
+  { value: "plan_not_unlocked", label: "Paid, but plan features not unlocked" },
+  { value: "double_charge", label: "Duplicate or unexpected charge" },
+  { value: "invoice_refund", label: "Invoice or refund request" },
+  { value: "other", label: "Other billing question" },
+];
+
 const PLAN_BULLETS: Record<BillingPlanTier, readonly string[]> = {
   starter: [
     "1 connected AWS account (sample data never counts)",
@@ -142,19 +181,90 @@ export function BillingPage() {
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
   const [launchingPlan, setLaunchingPlan] = useState<BillingPlanTier | null>(null);
   const autoLaunchedRef = useRef(false);
+  const [supportCategory, setSupportCategory] = useState<BillingSupportCategory>("payment_failed");
+  const [supportPaymentId, setSupportPaymentId] = useState("");
+  const [supportSubject, setSupportSubject] = useState("");
+  const [supportMessage, setSupportMessage] = useState("");
 
   const billingQuery = useBilling();
   const billing = billingQuery.data;
+  const supportEmail = billing?.support_email || "support@saveyourcred.com";
 
-  // Poll briefly after browser payment handler succeeds until signed webhook unlocks the plan
+  const supportQueriesQuery = useQuery({
+    queryKey: queryKeys.billingSupportQueries,
+    queryFn: ({ signal }) =>
+      apiRequest<BillingSupportQueryItem[]>("/billing/support-queries", { signal }),
+    staleTime: 15_000,
+  });
+
+  const syncMutation = useMutation({
+    mutationFn: () =>
+      apiRequest<SyncSubscriptionResponse>("/billing/sync", {
+        method: "POST",
+      }),
+    onSuccess: (res) => {
+      if (res.unlocked) {
+        setProcessingMsg(null);
+        toast.success(res.message);
+        void qc.invalidateQueries();
+      } else {
+        toast.info(res.message);
+        void billingQuery.refetch();
+      }
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "Unable to sync payment status");
+    },
+  });
+
+  const supportMutation = useMutation({
+    mutationFn: (payload: {
+      category: BillingSupportCategory;
+      subject: string;
+      message: string;
+      razorpay_payment_id?: string;
+    }) =>
+      apiRequest<BillingSupportQueryItem>("/billing/support-queries", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    onSuccess: (created) => {
+      setSupportSubject("");
+      setSupportMessage("");
+      setSupportPaymentId("");
+      toast.success(
+        created.email_delivery_status === "sent"
+          ? `Query #${created.id.slice(0, 8)} sent to ${created.support_email}`
+          : `Query #${created.id.slice(0, 8)} saved with status "${created.status}"`,
+      );
+      void qc.invalidateQueries({ queryKey: queryKeys.billingSupportQueries });
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "Unable to submit support query");
+    },
+  });
+
+  // Poll briefly after browser payment handler succeeds; fall back to direct Razorpay sync if webhook lags
   useEffect(() => {
     if (!processingMsg) return;
+    let ticks = 0;
     const timer = window.setInterval(() => {
+      ticks += 1;
       void billingQuery.refetch().then((res) => {
         if (res.data?.subscription_status === "active" && res.data.effective_plan !== "starter") {
           setProcessingMsg(null);
           toast.success(`${res.data.plan_label} plan unlocked`);
           void qc.invalidateQueries();
+        } else if (ticks === 4 || ticks === 10) {
+          void apiRequest<SyncSubscriptionResponse>("/billing/sync", { method: "POST" })
+            .then((syncRes) => {
+              if (syncRes.unlocked) {
+                setProcessingMsg(null);
+                toast.success(syncRes.message);
+                void qc.invalidateQueries();
+              }
+            })
+            .catch(() => undefined);
         }
       });
     }, 2500);
@@ -315,9 +425,23 @@ export function BillingPage() {
             <div className="font-semibold text-foreground">Confirming payment with Razorpay...</div>
             <p className="text-xs text-muted-foreground mt-0.5">{processingMsg}</p>
           </div>
-          <Button type="button" variant="secondary" size="sm" onClick={() => void billingQuery.refetch()}>
-            Refresh status
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {billing?.is_owner && (
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                loading={syncMutation.isPending}
+                loadingText="Checking Razorpay..."
+                onClick={() => syncMutation.mutate()}
+              >
+                Verify with Razorpay now
+              </Button>
+            )}
+            <Button type="button" variant="secondary" size="sm" onClick={() => void billingQuery.refetch()}>
+              Refresh status
+            </Button>
+          </div>
         </div>
       )}
 
@@ -330,12 +454,25 @@ export function BillingPage() {
 
       {billing && !billing.razorpay_configured && (
         <div className="cg-card border-warning/40 p-4 text-xs text-warning">
-          Razorpay Test Mode keys are not configured on the backend yet. Add{" "}
-          <code className="font-mono">RAZORPAY_KEY_ID</code> ({" "}
-          <code className="font-mono">rzp_test_*</code>),{" "}
-          <code className="font-mono">RAZORPAY_KEY_SECRET</code>,{" "}
-          <code className="font-mono">RAZORPAY_WEBHOOK_SECRET</code>, and Plan IDs in backend
-          environment variables.
+          {billing.test_mode_only ? (
+            <>
+              Razorpay Test Mode keys are missing (or live keys were supplied while{" "}
+              <code className="font-mono">RAZORPAY_TEST_MODE_ONLY=true</code>). Set{" "}
+              <code className="font-mono">RAZORPAY_KEY_ID</code>,{" "}
+              <code className="font-mono">RAZORPAY_KEY_SECRET</code>,{" "}
+              <code className="font-mono">RAZORPAY_WEBHOOK_SECRET</code>, and set{" "}
+              <code className="font-mono">RAZORPAY_TEST_MODE_ONLY=false</code> for Live keys.
+            </>
+          ) : (
+            <>
+              Razorpay Live keys are not configured on the backend yet. Add{" "}
+              <code className="font-mono">RAZORPAY_KEY_ID</code> ({" "}
+              <code className="font-mono">rzp_live_*</code>),{" "}
+              <code className="font-mono">RAZORPAY_KEY_SECRET</code>,{" "}
+              <code className="font-mono">RAZORPAY_WEBHOOK_SECRET</code>, and Plan IDs in backend
+              environment variables.
+            </>
+          )}
         </div>
       )}
 
@@ -424,16 +561,33 @@ export function BillingPage() {
                 </Link>
               </div>
 
-              {canCancel && (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setCancelConfirmOpen(true)}
-                >
-                  Cancel subscription
-                </Button>
-              )}
+              <div className="flex flex-wrap items-center gap-2">
+                {billing.is_owner &&
+                  billing.razorpay_subscription_id &&
+                  billing.subscription_status !== "active" && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      loading={syncMutation.isPending}
+                      loadingText="Checking..."
+                      icon={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
+                      onClick={() => syncMutation.mutate()}
+                    >
+                      Sync payment status
+                    </Button>
+                  )}
+                {canCancel && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setCancelConfirmOpen(true)}
+                  >
+                    Cancel subscription
+                  </Button>
+                )}
+              </div>
             </div>
           </>
         )}
@@ -603,6 +757,203 @@ export function BillingPage() {
           already-paid billing period. If a plan downgrades or pauses, all scanned data and audit
           logs remain intact, and you can still roll back any earlier remediation at any time.
         </p>
+      </section>
+
+      {/* Payment Support & Query Status */}
+      <section className="cg-card p-5 space-y-5" aria-labelledby="payment-support-heading">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3">
+          <div>
+            <h2
+              id="payment-support-heading"
+              className="text-sm font-semibold text-foreground inline-flex items-center gap-2"
+            >
+              <LifeBuoy className="h-4 w-4 text-primary" aria-hidden="true" />
+              Payment &amp; subscription support
+            </h2>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Facing a payment issue, duplicate charge, or delayed plan unlock? Submit your issue
+              below to email{" "}
+              <a
+                href={`mailto:${supportEmail}`}
+                className="font-medium text-primary hover:underline"
+              >
+                {supportEmail}
+              </a>{" "}
+              and track your query status here.
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            icon={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
+            onClick={() => void supportQueriesQuery.refetch()}
+          >
+            Refresh queries
+          </Button>
+        </div>
+
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const cleanSubj = supportSubject.trim();
+            const cleanMsg = supportMessage.trim();
+            if (cleanSubj.length < 3) {
+              toast.error("Enter a short subject (at least 3 characters).");
+              return;
+            }
+            if (cleanMsg.length < 10) {
+              toast.error("Describe your payment issue (at least 10 characters).");
+              return;
+            }
+            supportMutation.mutate({
+              category: supportCategory,
+              subject: cleanSubj,
+              message: cleanMsg,
+              ...(supportPaymentId.trim() ? { razorpay_payment_id: supportPaymentId.trim() } : {}),
+            });
+          }}
+        >
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <label className="block space-y-1.5 text-xs">
+              <span className="font-medium text-foreground">Issue category</span>
+              <select
+                value={supportCategory}
+                onChange={(e) => setSupportCategory(e.target.value as BillingSupportCategory)}
+                className="w-full rounded-[var(--radius-sm)] border border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+              >
+                {SUPPORT_CATEGORIES.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="block space-y-1.5 text-xs">
+              <span className="font-medium text-foreground">
+                Razorpay Payment ID <span className="text-muted-foreground">(optional)</span>
+              </span>
+              <input
+                type="text"
+                value={supportPaymentId}
+                onChange={(e) => setSupportPaymentId(e.target.value)}
+                maxLength={64}
+                placeholder="e.g. pay_Q1abc123XYZ"
+                className="w-full rounded-[var(--radius-sm)] border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+              />
+            </label>
+          </div>
+
+          <label className="block space-y-1.5 text-xs">
+            <span className="font-medium text-foreground">Subject</span>
+            <input
+              type="text"
+              required
+              minLength={3}
+              maxLength={160}
+              value={supportSubject}
+              onChange={(e) => setSupportSubject(e.target.value)}
+              placeholder="Short summary of your payment or plan issue"
+              className="w-full rounded-[var(--radius-sm)] border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+            />
+          </label>
+
+          <label className="block space-y-1.5 text-xs">
+            <span className="font-medium text-foreground">Describe your issue</span>
+            <textarea
+              required
+              minLength={10}
+              maxLength={4000}
+              rows={3}
+              value={supportMessage}
+              onChange={(e) => setSupportMessage(e.target.value)}
+              placeholder="Share what happened, the plan you selected, payment time, or any bank/UPI reference."
+              className="w-full rounded-[var(--radius-sm)] border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+            />
+          </label>
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="text-[11px] text-muted-foreground">
+              Sends directly to <span className="font-mono text-foreground">{supportEmail}</span>{" "}
+              with your account &amp; subscription details attached.
+            </span>
+            <Button
+              type="submit"
+              variant="primary"
+              size="sm"
+              loading={supportMutation.isPending}
+              loadingText="Sending query..."
+              icon={<Mail className="h-3.5 w-3.5" aria-hidden="true" />}
+            >
+              Submit payment query
+            </Button>
+          </div>
+        </form>
+
+        <div className="border-t border-border pt-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Submitted payment queries &amp; status
+            </h3>
+            {supportQueriesQuery.data && (
+              <span className="text-[11px] text-muted-foreground">
+                {supportQueriesQuery.data.length}{" "}
+                {supportQueriesQuery.data.length === 1 ? "query" : "queries"}
+              </span>
+            )}
+          </div>
+
+          {supportQueriesQuery.isLoading ? (
+            <div className="h-16 rounded-[var(--radius-sm)] cg-skeleton-shimmer" />
+          ) : !supportQueriesQuery.data?.length ? (
+            <p className="text-xs text-muted-foreground">
+              No payment support queries submitted yet.
+            </p>
+          ) : (
+            <ul className="space-y-2.5">
+              {supportQueriesQuery.data.map((item) => (
+                <li
+                  key={item.id}
+                  className="rounded-[var(--radius-sm)] border border-border bg-background/70 p-3.5 space-y-2"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="space-y-0.5">
+                      <div className="text-xs font-semibold text-foreground">{item.subject}</div>
+                      <div className="text-[11px] text-muted-foreground">
+                        Ticket <span className="font-mono">#{item.id.slice(0, 8)}</span> ·{" "}
+                        {item.category.replace(/_/g, " ")} ·{" "}
+                        {formatExactTime(item.created_at)}
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <StatusPill
+                        label={queryStatusLabel(item.status)}
+                        tone={queryStatusTone(item.status)}
+                      />
+                      <StatusPill
+                        label={emailDeliveryLabel(item.email_delivery_status, item.support_email)}
+                        tone={emailDeliveryTone(item.email_delivery_status)}
+                      />
+                    </div>
+                  </div>
+                  <p className="text-xs text-muted-foreground whitespace-pre-line">
+                    {item.message}
+                  </p>
+                  {(item.razorpay_payment_id || item.razorpay_subscription_id) && (
+                    <div className="flex flex-wrap gap-3 text-[11px] text-muted-foreground font-mono">
+                      {item.razorpay_payment_id && <span>Payment: {item.razorpay_payment_id}</span>}
+                      {item.razorpay_subscription_id && (
+                        <span>Subscription: {item.razorpay_subscription_id}</span>
+                      )}
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </section>
 
       <ConfirmDialog
