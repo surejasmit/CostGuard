@@ -32,6 +32,7 @@ from app.services.cache import invalidate_org_cache
 from app.services.entitlements import (
     PLAN_DEFINITIONS,
     Feature,
+    count_active_aws_accounts,
     count_connected_aws_accounts,
     get_org_entitlements,
 )
@@ -225,7 +226,7 @@ def create_subscription(
     target_tier = PlanTier(payload.plan)
     target_limit = PLAN_DEFINITIONS[target_tier].max_aws_accounts
     if target_limit is not None:
-        used_accounts = count_connected_aws_accounts(db, org.id)
+        used_accounts = count_active_aws_accounts(db, org.id)
         if used_accounts > target_limit:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,

@@ -29,6 +29,7 @@ __all__ = [
     "SAMPLE_ACCOUNT_NAME",
     "SAMPLE_AWS_ACCOUNT_ID",
     "check_account_limit",
+    "count_active_aws_accounts",
     "count_connected_aws_accounts",
     "get_org_entitlements",
     "has_feature",
@@ -114,25 +115,58 @@ def require_feature(db: Session, org_id: uuid.UUID, feature: Feature) -> PlanDef
     return plan_def
 
 
+def _is_not_sample_clause():
+    return not_(
+        and_(
+            AWSAccount.aws_account_id == SAMPLE_AWS_ACCOUNT_ID,
+            AWSAccount.name == SAMPLE_ACCOUNT_NAME,
+        )
+    )
+
+
+def count_active_aws_accounts(
+    db: Session,
+    org_id: uuid.UUID,
+    *,
+    exclude_account_id: uuid.UUID | None = None,
+) -> int:
+    """Count currently linked non-sample, non-pending AWS account rows."""
+    stmt = select(func.count(AWSAccount.id)).where(
+        AWSAccount.org_id == org_id,
+        AWSAccount.status != AccountStatus.PENDING,
+        _is_not_sample_clause(),
+    )
+    if exclude_account_id is not None:
+        stmt = stmt.where(AWSAccount.id != exclude_account_id)
+    return int(db.scalar(stmt) or 0)
+
+
 def count_connected_aws_accounts(
     db: Session,
     org_id: uuid.UUID,
     *,
     exclude_account_id: uuid.UUID | None = None,
 ) -> int:
+    """Count total AWS account credits consumed by this org (persisted across disconnects)."""
+    org = db.get(Organization, org_id)
+    persisted_credits = int(org.account_credits_used or 0) if org else 0
+
+    # If verifying/updating an already-counted row, exclude its own 1 credit from the pre-check.
+    if exclude_account_id is not None:
+        excluded = db.get(AWSAccount, exclude_account_id)
+        if excluded is not None and excluded.org_id == org_id and excluded.credit_consumed:
+            persisted_credits = max(0, persisted_credits - 1)
+
     stmt = select(func.count(AWSAccount.id)).where(
         AWSAccount.org_id == org_id,
-        AWSAccount.status != AccountStatus.PENDING,
-        not_(
-            and_(
-                AWSAccount.aws_account_id == SAMPLE_AWS_ACCOUNT_ID,
-                AWSAccount.name == SAMPLE_ACCOUNT_NAME,
-            )
-        ),
+        AWSAccount.credit_consumed.is_(False),
+        AWSAccount.status == AccountStatus.CONNECTED,
+        _is_not_sample_clause(),
     )
     if exclude_account_id is not None:
         stmt = stmt.where(AWSAccount.id != exclude_account_id)
-    return int(db.scalar(stmt) or 0)
+    untracked = int(db.scalar(stmt) or 0)
+    return persisted_credits + untracked
 
 
 def check_account_limit(
@@ -172,8 +206,9 @@ def _check_account_limit_inner(
         raise HTTPException(
             status_code=status.HTTP_402_PAYMENT_REQUIRED,
             detail=(
-                f"{plan_def.label} plan allows up to {plan_def.max_aws_accounts} connected AWS "
-                f"account(s) ({used} connected). Upgrade to {next_plan} in Settings -> Billing."
+                f"{plan_def.label} plan allows up to {plan_def.max_aws_accounts} AWS account "
+                f"connection(s) ({used} credit(s) already used; credits remain used after "
+                f"disconnecting). Upgrade to {next_plan} in Settings -> Billing."
             ),
         )
     return used

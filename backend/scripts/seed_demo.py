@@ -60,6 +60,7 @@ def seed_demo_org(db: Session) -> dict[str, str]:
         if org:
             org.plan = "team"
             org.subscription_status = "active"
+            org.account_credits_used = 0
             # Clean existing demo org data so re-running is idempotent
             db.execute(delete(AuditLog).where(AuditLog.org_id == org.id))
             db.execute(delete(NotificationChannel).where(NotificationChannel.org_id == org.id))

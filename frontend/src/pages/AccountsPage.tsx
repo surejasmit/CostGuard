@@ -127,6 +127,7 @@ export function AccountsPage() {
       setName("");
       setStep(2);
       void qc.invalidateQueries({ queryKey: queryKeys.accounts });
+      void qc.invalidateQueries({ queryKey: queryKeys.billing });
     },
     onError: (err) => {
       setWizardErr(err instanceof Error ? err.message : "Could not initialize account");
@@ -163,6 +164,7 @@ export function AccountsPage() {
         );
       }
       void qc.invalidateQueries({ queryKey: queryKeys.accounts });
+      void qc.invalidateQueries({ queryKey: queryKeys.billing });
       void qc.invalidateQueries({ queryKey: ["overview"] });
     },
     onError: (err) => {
@@ -197,6 +199,7 @@ export function AccountsPage() {
       if (res.status === "connected") toast.success("IAM role verified");
       else toast.error(res.error_message || "Verification failed");
       void qc.invalidateQueries({ queryKey: queryKeys.accounts });
+      void qc.invalidateQueries({ queryKey: queryKeys.billing });
     },
     onError: (err) => {
       toast.error(err instanceof Error ? err.message : "Could not verify IAM role");
@@ -227,6 +230,7 @@ export function AccountsPage() {
       setDeleteTarget(null);
       toast.success("AWS account disconnected");
       void qc.invalidateQueries({ queryKey: queryKeys.accounts });
+      void qc.invalidateQueries({ queryKey: queryKeys.billing });
       void qc.invalidateQueries({ queryKey: ["overview"] });
     },
     onError: (err) => {
@@ -246,6 +250,7 @@ export function AccountsPage() {
       setAttachRemArn("");
       toast.success("Remediation role attached");
       void qc.invalidateQueries({ queryKey: queryKeys.accounts });
+      void qc.invalidateQueries({ queryKey: queryKeys.billing });
     },
     onError: (err) => {
       toast.error(err instanceof Error ? err.message : "Failed to attach remediation role");
@@ -328,8 +333,8 @@ export function AccountsPage() {
       {atAccountLimit && billing && (
         <PlanGateNotice
           requiredPlan={billing.effective_plan === "growth" ? "Team" : "Growth"}
-          featureName={`${billing.plan_label} account limit (${billing.accounts_used}/${billing.account_limit} AWS accounts)`}
-          description="Sample demo workspaces never count toward your quota. Upgrade to connect more AWS accounts."
+          featureName={`${billing.plan_label} account limit (${billing.accounts_used}/${billing.account_limit} AWS account credits used)`}
+          description="Used account credits remain consumed even if an AWS account is disconnected. Sample demo workspaces never count toward your quota."
         />
       )}
 
@@ -851,7 +856,11 @@ export function AccountsPage() {
       <ConfirmDialog
         open={Boolean(deleteTarget)}
         title={`Disconnect ${deleteTarget?.name ?? "account"}?`}
-        description="Removes the account record from Cloudora. You can also delete the IAM role Stack in AWS CloudFormation anytime."
+        description={
+          deleteTarget?.status === "pending"
+            ? "Removes this unfinished setup record from Cloudora. Because no AWS account was verified yet, your plan account credit is not deducted."
+            : "Removes the account record from Cloudora. Your plan's AWS account credit remains used after disconnecting. You can also delete the IAM role Stack in AWS CloudFormation anytime."
+        }
         confirmLabel="Disconnect account"
         confirmVariant="danger"
         loading={deleteMutation.isPending}

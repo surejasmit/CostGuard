@@ -552,11 +552,14 @@ export function BillingPage() {
                 </dd>
               </div>
               <div>
-                <dt className="text-xs text-muted-foreground">Connected AWS accounts</dt>
+                <dt className="text-xs text-muted-foreground">AWS account credits used</dt>
                 <dd className="mt-1 font-medium text-foreground tabular-nums">
                   {billing.accounts_used} /{" "}
                   {billing.account_limit === null ? "Unlimited" : billing.account_limit}
-                  <span className="text-xs text-muted-foreground"> (sample excluded)</span>
+                  <span className="text-xs text-muted-foreground">
+                    {" "}
+                    (persists on disconnect · sample excluded)
+                  </span>
                 </dd>
               </div>
             </dl>

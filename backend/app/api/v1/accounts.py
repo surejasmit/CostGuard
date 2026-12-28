@@ -22,6 +22,7 @@ from app.models.attribution import (
 )
 from app.models.aws_account import AccountStatus, AWSAccount
 from app.models.finding import Finding, FindingStatus, RiskLevel
+from app.models.organization import Organization
 from app.models.scan_job import ScanJob, ScanStatus, ScanTrigger
 from app.models.user import User, UserRole
 from app.schemas.accounts import (
@@ -40,7 +41,11 @@ from app.services.aws_sts import (
     extract_account_id_from_arn,
 )
 from app.services.cache import api_cache, invalidate_org_cache
-from app.services.entitlements import check_account_limit
+from app.services.entitlements import (
+    SAMPLE_ACCOUNT_NAME,
+    SAMPLE_AWS_ACCOUNT_ID,
+    check_account_limit,
+)
 from app.services.kms import KmsEncryptionService
 
 logger = logging.getLogger(__name__)
@@ -140,6 +145,15 @@ def _verify_and_update_account(
         account.aws_account_id = scan_result.assumed_account_id or account.aws_account_id
         account.last_error = None
         account.last_verified_at = now
+        is_sample = (
+            account.aws_account_id == SAMPLE_AWS_ACCOUNT_ID
+            and account.name == SAMPLE_ACCOUNT_NAME
+        )
+        if not account.credit_consumed and not is_sample:
+            org = db.get(Organization, actor.org_id)
+            if org is not None:
+                org.account_credits_used = int(org.account_credits_used or 0) + 1
+            account.credit_consumed = True
         audit_status = "success"
     else:
         account.status = AccountStatus.ERROR
@@ -702,9 +716,13 @@ def delete_account(
         action="account.disconnect",
         target_type="aws_account",
         target_id=str(account.id),
-        details={"aws_account_id": account.aws_account_id, "name": account.name},
+        details={
+            "aws_account_id": account.aws_account_id,
+            "name": account.name,
+            "credit_consumed": account.credit_consumed,
+        },
     )
+    # Intentionally never refund Organization.account_credits_used on disconnect.
     db.delete(account)
     db.commit()
-    invalidate_org_cache(current_user.org_id)
     invalidate_org_cache(current_user.org_id)

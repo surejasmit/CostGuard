@@ -941,3 +941,145 @@ def test_lifecycle_grace_period_renewal_duplicate_and_isolation_in_test_mode(
     assert org_a.grace_period_ends_at is None
     assert resolve_effective_tier(org_a, now=datetime.now(UTC) + timedelta(days=45)) == PlanTier.GROWTH
     assert resolve_effective_tier(org_a, now=datetime.now(UTC) + timedelta(days=61)) == PlanTier.STARTER
+
+
+def test_account_credits_persist_across_disconnect_and_relogin_for_all_plans(
+    client: TestClient,
+    db_session: Session,
+    aws_mocks: dict[str, object],
+    monkeypatch,
+) -> None:
+    _configure_razorpay_settings(monkeypatch)
+    fake_rzp = MagicMock()
+    fake_rzp.create_subscription.return_value = {"id": "sub_credit_persist"}
+    app.dependency_overrides[get_razorpay_client] = lambda: fake_rzp
+
+    headers, org_id = _register_owner(client, "credit-persist@cg.io", "Credit Persist Org")
+
+    # Stale pending account created before exhausting quota (to test bypass prevention too)
+    stale_pending = client.post(
+        "/api/v1/accounts/onboarding",
+        headers=headers,
+        json={"name": "Stale Pending Account"},
+    )
+    assert stale_pending.status_code == 201
+    stale_pending_id = stale_pending.json()["account_id"]
+
+    # First connection fails verification (error state) -> does NOT burn Starter credit prematurely
+    from botocore.exceptions import ClientError
+
+    from app.api.deps import get_sts_service
+    from app.services.aws_sts import AwsStsService
+
+    failing_sts = MagicMock()
+    failing_sts.assume_role.side_effect = ClientError(
+        error_response={"Error": {"Code": "AccessDenied", "Message": "Access denied"}},
+        operation_name="AssumeRole",
+    )
+    app.dependency_overrides[get_sts_service] = lambda: AwsStsService(sts_client=failing_sts)
+    try:
+        fail_conn = client.post(
+            f"/api/v1/accounts/{stale_pending_id}/connect",
+            headers=headers,
+            json={"role_arn": "arn:aws:iam::123456789012:role/DoesNotExistYet"},
+        )
+    finally:
+        app.dependency_overrides.pop(get_sts_service, None)
+    assert fail_conn.status_code == 200
+    assert fail_conn.json()["status"] == "error"
+    assert count_connected_aws_accounts(db_session, org_id) == 0
+
+    # Connect a real AWS account on Starter (consumes 1/1 credit)
+    first_conn = _connect_aws_account(client, aws_mocks, headers, "Starter Real AWS")
+    assert first_conn["status_code"] == 200
+    first_acct_id = first_conn["account_id"]
+    assert count_connected_aws_accounts(db_session, org_id) == 1
+
+    # Re-verifying the same connected account must NOT double-charge or block itself
+    reverify = client.post(f"/api/v1/accounts/{first_acct_id}/verify", headers=headers)
+    assert reverify.status_code == 200
+    assert count_connected_aws_accounts(db_session, org_id) == 1
+
+    # Disconnect the AWS account -> credit remains consumed (still 1/1)
+    del_resp = client.delete(f"/api/v1/accounts/{first_acct_id}", headers=headers)
+    assert del_resp.status_code == 204
+    db_session.expire_all()
+    assert count_connected_aws_accounts(db_session, org_id) == 1
+
+    # Logout and re-login -> quota remains 1/1 and cannot start or connect another account
+    assert client.post("/api/v1/auth/logout", headers=headers).status_code == 204
+    relogin = client.post(
+        "/api/v1/auth/login",
+        json={"email": "credit-persist@cg.io", "password": "StrongPassword123!"},
+    )
+    assert relogin.status_code == 200
+    new_headers = {"Authorization": f"Bearer {relogin.json()['access_token']}"}
+
+    billing_after_login = client.get("/api/v1/billing", headers=new_headers).json()
+    assert billing_after_login["accounts_used"] == 1
+    assert billing_after_login["account_limit"] == 1
+
+    blocked_onboarding = client.post(
+        "/api/v1/accounts/onboarding",
+        headers=new_headers,
+        json={"name": "Second Starter Attempt"},
+    )
+    assert blocked_onboarding.status_code == 402
+
+    # Even attempting to verify the pre-existing stale pending account is blocked (402)
+    ext_id = stale_pending.json()["external_id"]
+    role_arn = _create_iam_role(aws_mocks["iam"], f"BypassRole{stale_pending_id[:6]}", ext_id)
+    blocked_bypass = client.post(
+        f"/api/v1/accounts/{stale_pending_id}/connect",
+        headers=new_headers,
+        json={"role_arn": role_arn},
+    )
+    assert blocked_bypass.status_code == 402
+
+    # Upgrade to Growth -> carried-over 1/10 used, leaving 9 remaining Growth credits
+    client.post(
+        "/api/v1/billing/subscriptions",
+        headers=new_headers,
+        json={"plan": "growth", "billing_cycle": "monthly", "currency": "INR"},
+    )
+    raw, sig = _sign_webhook(
+        {
+            "event": "subscription.activated",
+            "created_at": int(datetime.now(UTC).timestamp()),
+            "payload": {
+                "subscription": {
+                    "entity": {
+                        "id": "sub_credit_persist",
+                        "plan_id": _PLAN_GROWTH_INR_M,
+                        "current_end": int((datetime.now(UTC) + timedelta(days=30)).timestamp()),
+                    }
+                }
+            },
+        }
+    )
+    assert (
+        client.post(
+            "/api/v1/billing/webhook",
+            content=raw,
+            headers={
+                "X-Razorpay-Signature": sig,
+                "X-Razorpay-Event-Id": "evt_credit_persist_growth",
+                "Content-Type": "application/json",
+            },
+        ).status_code
+        == 200
+    )
+
+    # Connect remaining 9 Growth accounts (total 10), disconnecting each right after connecting
+    for idx in range(2, 11):
+        res = _connect_aws_account(client, aws_mocks, new_headers, f"Growth Account {idx}")
+        assert res["status_code"] == 200, f"Growth account {idx} failed: {res}"
+        assert (
+            client.delete(f"/api/v1/accounts/{res['account_id']}", headers=new_headers).status_code
+            == 204
+        )
+
+    assert count_connected_aws_accounts(db_session, org_id) == 10
+    eleventh = _connect_aws_account(client, aws_mocks, new_headers, "Growth Account 11")
+    assert eleventh["status_code"] == 402
+
