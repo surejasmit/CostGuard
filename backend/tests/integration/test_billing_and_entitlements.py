@@ -1083,3 +1083,59 @@ def test_account_credits_persist_across_disconnect_and_relogin_for_all_plans(
     eleventh = _connect_aws_account(client, aws_mocks, new_headers, "Growth Account 11")
     assert eleventh["status_code"] == 402
 
+
+def test_runtime_schema_backfill_is_idempotent_on_restart() -> None:
+    import sqlalchemy as sa
+
+    from app.main import _ensure_runtime_schema_columns
+
+    eng = sa.create_engine("sqlite:///:memory:")
+    with eng.begin() as conn:
+        conn.execute(
+            sa.text(
+                "CREATE TABLE organizations ("
+                "id TEXT PRIMARY KEY, name TEXT NOT NULL, plan TEXT NOT NULL, "
+                "subscription_status TEXT NOT NULL)"
+            )
+        )
+        conn.execute(
+            sa.text(
+                "CREATE TABLE aws_accounts ("
+                "id TEXT PRIMARY KEY, org_id TEXT NOT NULL, name TEXT NOT NULL, "
+                "aws_account_id TEXT, status TEXT NOT NULL)"
+            )
+        )
+        conn.execute(
+            sa.text("INSERT INTO organizations VALUES ('o1', 'Org 1', 'starter', 'free')")
+        )
+        conn.execute(
+            sa.text(
+                "INSERT INTO aws_accounts VALUES "
+                "('a1', 'o1', 'Prod', '111122223333', 'connected'), "
+                "('a2', 'o1', 'Sample Sandbox AWS (Demo)', '000000000999', 'connected')"
+            )
+        )
+
+    _ensure_runtime_schema_columns(eng)
+
+    with eng.begin() as conn:
+        assert (
+            conn.execute(
+                sa.text("SELECT account_credits_used FROM organizations WHERE id = 'o1'")
+            ).scalar()
+            == 1
+        )
+        # Simulate user disconnecting their connected AWS account, then app restarting
+        conn.execute(sa.text("DELETE FROM aws_accounts WHERE id = 'a1'"))
+
+    _ensure_runtime_schema_columns(eng)
+
+    with eng.connect() as conn:
+        assert (
+            conn.execute(
+                sa.text("SELECT account_credits_used FROM organizations WHERE id = 'o1'")
+            ).scalar()
+            == 1
+        )
+
+

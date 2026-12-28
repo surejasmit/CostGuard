@@ -516,7 +516,27 @@ export function BillingPage() {
           )}
         </div>
 
-        {billingQuery.isLoading || !billing ? (
+        {billingQuery.isError ? (
+          <div className="space-y-3">
+            <NoticeBanner
+              tone="error"
+              message={
+                billingQuery.error instanceof Error
+                  ? `Could not load subscription plans: ${billingQuery.error.message}`
+                  : "Could not load subscription plans right now."
+              }
+            />
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              icon={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
+              onClick={() => void billingQuery.refetch()}
+            >
+              Retry loading billing
+            </Button>
+          </div>
+        ) : billingQuery.isLoading || !billing ? (
           <div className="h-24 rounded-[var(--radius-sm)] cg-skeleton-shimmer" />
         ) : (
           <>

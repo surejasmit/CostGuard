@@ -1,5 +1,6 @@
 import {
   Activity,
+  ArrowUpCircle,
   Building2,
   Cloud,
   FileSearch,
@@ -27,13 +28,14 @@ import { ThemeToggle } from "./ui/theme-toggle";
 import { RouteTransition } from "./MotionPrimitives";
 import { useDialogBehavior } from "./UiPrimitives";
 
-// Maximum 6 primary navigation items grouped by user goal
+// Primary navigation items grouped by user goal
 const PRIMARY_NAV = [
   { to: "/dashboard", label: "Overview", icon: LayoutDashboard },
   { to: "/findings", label: "Findings", icon: FileSearch },
   { to: "/accounts", label: "Accounts", icon: Cloud },
   { to: "/policies", label: "Policies", icon: Sliders },
   { to: "/activity", label: "Activity", icon: Activity },
+  { to: "/billing", label: "Upgrade plan", icon: ArrowUpCircle },
   { to: "/settings", label: "Settings", icon: Settings },
 ];
 
@@ -136,11 +138,11 @@ export function Layout() {
     const p = location.pathname;
     if (to === "/findings") return p.startsWith("/findings") || p.startsWith("/owners");
     if (to === "/activity") return p.startsWith("/activity") || p.startsWith("/scans") || p.startsWith("/audit-logs");
+    if (to === "/billing") return p.startsWith("/billing");
     if (to === "/settings") {
       return (
         p.startsWith("/settings") ||
         p.startsWith("/notifications") ||
-        p.startsWith("/billing") ||
         p.startsWith("/onboarding")
       );
     }

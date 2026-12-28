@@ -51,7 +51,7 @@ def upgrade() -> None:
             """
             UPDATE aws_accounts
             SET credit_consumed = true
-            WHERE status <> 'pending'
+            WHERE CAST(status AS VARCHAR) <> 'pending'
               AND NOT (
                 COALESCE(aws_account_id, '') = '000000000999'
                 AND name = 'Sample Sandbox AWS (Demo)'

@@ -5,7 +5,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
-from sqlalchemy import text
+from sqlalchemy import inspect, text
+from sqlalchemy.engine import Engine
 
 from app.api.v1 import (
     accounts,
@@ -29,25 +30,85 @@ from app.core.middleware import SecurityHeadersMiddleware, limiter
 from app.core.telemetry import PrometheusMiddleware, metrics_endpoint
 
 
+def _ensure_runtime_schema_columns(engine: Engine) -> None:
+    """Idempotently add columns required by newer releases when starting without alembic CLI."""
+    from app.models.billing import BillingSupportQuery
+
+    with engine.begin() as conn:
+        conn.execute(text("SELECT 1"))
+        inspector = inspect(conn)
+        tables = set(inspector.get_table_names())
+        if "organizations" not in tables or "aws_accounts" not in tables:
+            return
+
+        org_cols = {c["name"] for c in inspector.get_columns("organizations")}
+        acct_cols = {c["name"] for c in inspector.get_columns("aws_accounts")}
+
+        if "grace_period_ends_at" not in org_cols:
+            col_type = "TIMESTAMPTZ" if engine.dialect.name == "postgresql" else "DATETIME"
+            conn.execute(text(f"ALTER TABLE organizations ADD COLUMN grace_period_ends_at {col_type}"))
+
+        added_credit_cols = False
+        if "account_credits_used" not in org_cols:
+            conn.execute(
+                text(
+                    "ALTER TABLE organizations "
+                    "ADD COLUMN account_credits_used INTEGER NOT NULL DEFAULT 0"
+                )
+            )
+            added_credit_cols = True
+
+        if "credit_consumed" not in acct_cols:
+            conn.execute(
+                text(
+                    "ALTER TABLE aws_accounts "
+                    "ADD COLUMN credit_consumed BOOLEAN NOT NULL DEFAULT false"
+                )
+            )
+            added_credit_cols = True
+
+        if added_credit_cols:
+            conn.execute(
+                text(
+                    """
+                    UPDATE aws_accounts
+                    SET credit_consumed = true
+                    WHERE CAST(status AS VARCHAR) <> 'pending'
+                      AND NOT (
+                        COALESCE(aws_account_id, '') = '000000000999'
+                        AND name = 'Sample Sandbox AWS (Demo)'
+                      )
+                    """
+                )
+            )
+            conn.execute(
+                text(
+                    """
+                    UPDATE organizations
+                    SET account_credits_used = COALESCE(
+                        (
+                            SELECT COUNT(*)
+                            FROM aws_accounts
+                            WHERE aws_accounts.org_id = organizations.id
+                              AND aws_accounts.credit_consumed = true
+                        ),
+                        0
+                    )
+                    """
+                )
+            )
+
+    BillingSupportQuery.__table__.create(bind=engine, checkfirst=True)
+
+
 @asynccontextmanager
 async def _lifespan(_app: FastAPI):
     settings = get_settings()
     if settings.ENVIRONMENT != "test":
         try:
             from app.db.session import engine
-            from app.models.billing import BillingSupportQuery
 
-            with engine.connect() as conn:
-                conn.execute(text("SELECT 1"))
-                if engine.dialect.name == "postgresql":
-                    conn.execute(
-                        text(
-                            "ALTER TABLE organizations "
-                            "ADD COLUMN IF NOT EXISTS grace_period_ends_at TIMESTAMPTZ"
-                        )
-                    )
-                    conn.commit()
-            BillingSupportQuery.__table__.create(bind=engine, checkfirst=True)
+            _ensure_runtime_schema_columns(engine)
         except Exception as exc:
             import logging
 
