@@ -13,14 +13,14 @@ function LegalLayout({
 }) {
   return (
     <MarketingShell>
-      <article className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-18 space-y-8">
-        <header className="border-b border-border pb-6 space-y-2">
+      <article className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-24 space-y-8">
+        <header className="border-b border-border pb-6 space-y-2 max-w-3xl">
           <p className="cg-eyebrow">{eyebrow}</p>
           <h1 className="cg-display-title text-foreground">{title}</h1>
           <p className="font-mono text-xs text-muted-foreground">Last updated: {updated}</p>
         </header>
 
-        <div className="space-y-6">
+        <div className="space-y-6 max-w-3xl">
           {sections.map((s) => (
             <section key={s.heading} className="space-y-2">
               <h2 className="text-lg font-bold text-foreground">{s.heading}</h2>

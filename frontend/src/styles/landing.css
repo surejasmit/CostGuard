@@ -227,14 +227,15 @@
   justify-content: center;
   gap: 0.5rem;
   min-height: 44px;
-  padding: 0.625rem 1.5rem;
-  border-radius: 8px;
+  padding: 0.625rem 1.375rem;
+  border-radius: 9999px;
   font-family: var(--font-subheading);
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   font-weight: var(--cg-btn-weight);
   color: var(--primary-foreground);
   background-color: var(--primary);
   border: 1px solid var(--primary);
+  white-space: nowrap;
   transition:
     opacity 150ms ease,
     transform 120ms ease;
@@ -259,14 +260,15 @@
   justify-content: center;
   gap: 0.5rem;
   min-height: 44px;
-  padding: 0.625rem 1.25rem;
-  border-radius: 8px;
+  padding: 0.625rem 1.375rem;
+  border-radius: 9999px;
   font-family: var(--font-subheading);
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   font-weight: var(--cg-btn-weight);
   color: var(--foreground);
-  background-color: color-mix(in srgb, var(--card) 92%, transparent);
+  background-color: var(--card);
   border: 1px solid var(--border);
+  white-space: nowrap;
   transition:
     background-color 150ms ease,
     border-color 150ms ease,
@@ -300,34 +302,6 @@
   outline: 2px solid var(--ring);
   outline-offset: 2px;
   border-radius: 6px;
-}
-
-/* Scoped tap-target & alignment refinements for shared Header / Pricing on LandingPage */
-.cg-landing-redesign header a,
-.cg-landing-redesign header button {
-  min-height: 40px;
-}
-
-.cg-landing-redesign #pricing .mt-8.flex.flex-wrap {
-  justify-content: flex-start;
-}
-
-.cg-landing-redesign #pricing [role="group"] button {
-  min-height: 44px;
-  padding-left: 0.875rem;
-  padding-right: 0.875rem;
-}
-
-.cg-landing-redesign #pricing article a,
-.cg-landing-redesign #pricing article button {
-  min-height: 44px;
-  border-radius: 8px;
-}
-
-.cg-landing-redesign #pricing article {
-  background-color: color-mix(in srgb, var(--card) 92%, transparent);
-  border-radius: 12px;
-  box-shadow: none;
 }
 
 .cg-eyebrow {

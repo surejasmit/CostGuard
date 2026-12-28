@@ -16,13 +16,13 @@ export function NotFoundPage() {
         <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
           <Link
             to="/"
-            className="inline-flex items-center min-h-[40px] rounded-full bg-primary px-5 py-2 text-xs sm:text-sm font-semibold text-primary-foreground hover:opacity-90"
+            className="cg-font-subheading inline-flex items-center min-h-[44px] rounded-full bg-primary px-5 py-2.5 text-xs sm:text-sm font-semibold text-primary-foreground hover:opacity-90"
           >
             Back to home
           </Link>
           <Link
             to="/docs"
-            className="inline-flex items-center min-h-[40px] rounded-full border border-input bg-card px-5 py-2 text-xs sm:text-sm font-semibold text-foreground hover:bg-muted"
+            className="cg-font-subheading inline-flex items-center min-h-[44px] rounded-full border border-input bg-card px-5 py-2.5 text-xs sm:text-sm font-semibold text-foreground hover:bg-muted"
           >
             Open documentation
           </Link>

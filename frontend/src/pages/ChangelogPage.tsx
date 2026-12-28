@@ -37,8 +37,8 @@ const RELEASES = [
 export function ChangelogPage() {
   return (
     <MarketingShell>
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-18 space-y-10">
-        <header className="border-b border-border pb-6">
+      <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-24 space-y-10">
+        <header className="border-b border-border pb-6 max-w-3xl">
           <p className="cg-eyebrow">Changelog</p>
           <h1 className="cg-display-title mt-2 text-foreground">
             Release notes

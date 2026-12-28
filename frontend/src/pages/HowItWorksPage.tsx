@@ -7,15 +7,17 @@ import { ProductScreenshot } from "@/components/ProductScreenshot";
 export function HowItWorksPage() {
   return (
     <MarketingShell>
-      <section className="border-b border-border py-14 sm:py-18">
-        <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 max-w-3xl">
-          <p className="cg-eyebrow">Workflow</p>
-          <h1 className="cg-display-title mt-2 text-foreground">
-            From CloudFormation stack to audited cleanup
-          </h1>
-          <p className="mt-3 text-sm sm:text-base text-muted-foreground leading-relaxed">
-            Every step separates read-only discovery from optional guarded execution. Nothing changes in AWS without a policy match, dry-run preview, or explicit human approval.
-          </p>
+      <section className="border-b border-border py-16 md:py-24">
+        <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="max-w-3xl">
+            <p className="cg-eyebrow">Workflow</p>
+            <h1 className="cg-display-title mt-2 text-foreground">
+              From CloudFormation stack to audited cleanup
+            </h1>
+            <p className="mt-3 text-sm sm:text-base text-muted-foreground leading-relaxed">
+              Every step separates read-only discovery from optional guarded execution. Nothing changes in AWS without a policy match, dry-run preview, or explicit human approval.
+            </p>
+          </div>
         </div>
       </section>
 

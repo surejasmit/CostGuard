@@ -37,7 +37,7 @@ export function MarketingHeader() {
               key={item.to}
               to={item.to}
               className={({ isActive }) =>
-                `cg-font-subheading inline-flex items-center justify-center min-h-[38px] px-4 py-2 rounded-full text-[13px] font-medium leading-none whitespace-nowrap transition-colors ${
+                `cg-font-subheading inline-flex items-center justify-center h-10 min-h-[40px] px-4 rounded-full text-[13px] font-medium leading-none whitespace-nowrap transition-colors ${
                   isActive
                     ? "bg-accent text-accent-foreground"
                     : "text-muted-foreground hover:text-foreground hover:bg-muted/70"
@@ -53,13 +53,13 @@ export function MarketingHeader() {
           <ThemeToggle className="mr-1 shrink-0" />
           <Link
             to="/signin"
-            className="cg-font-subheading inline-flex items-center justify-center min-h-[38px] px-4 py-2 rounded-full text-[13px] font-medium leading-none text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-colors whitespace-nowrap"
+            className="cg-font-subheading inline-flex items-center justify-center h-10 min-h-[40px] px-4 rounded-full text-[13px] font-medium leading-none text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-colors whitespace-nowrap"
           >
             Sign in
           </Link>
           <Link
             to="/signup"
-            className="cg-font-subheading inline-flex items-center justify-center min-h-[38px] px-4 py-2 rounded-full text-[13px] font-semibold leading-none bg-primary text-primary-foreground hover:opacity-90 transition-opacity whitespace-nowrap"
+            className="cg-font-subheading inline-flex items-center justify-center h-10 min-h-[40px] px-5 rounded-full text-[13px] font-semibold leading-none bg-primary text-primary-foreground hover:opacity-90 transition-opacity whitespace-nowrap"
           >
             Start for free
           </Link>

@@ -18,7 +18,7 @@ export function ThemeToggle({ className }: ThemeToggleProps) {
       aria-pressed={!isDark}
       title={isDark ? "Switch to light theme" : "Switch to dark theme"}
       className={cn(
-        "inline-flex items-center w-16 h-8 p-1 rounded-full cursor-pointer transition-colors duration-200 border bg-card border-border focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2",
+        "inline-flex items-center justify-start w-16 h-8 min-w-16 min-h-8 max-h-8 shrink-0 box-border p-1 rounded-full cursor-pointer transition-colors duration-200 border bg-card border-border focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2",
         className,
       )}
     >

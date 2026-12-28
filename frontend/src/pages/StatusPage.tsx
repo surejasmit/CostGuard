@@ -50,7 +50,7 @@ export function StatusPage() {
 
   return (
     <MarketingShell>
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-18 space-y-8">
+      <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-24 space-y-8">
         <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6">
           <div>
             <p className="cg-eyebrow">Operations</p>
@@ -64,7 +64,7 @@ export function StatusPage() {
           <button
             type="button"
             onClick={() => void checkHealth()}
-            className="min-h-[36px] rounded-full border border-input bg-card px-4 py-1.5 text-xs font-semibold text-foreground hover:bg-muted cursor-pointer"
+            className="cg-font-subheading inline-flex items-center justify-center min-h-[40px] rounded-full border border-input bg-card px-5 py-2 text-xs font-semibold text-foreground hover:bg-muted cursor-pointer"
           >
             Re-check now
           </button>

@@ -82,11 +82,11 @@ export function Pricing({
         </div>
       </div>
 
-      <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+      <div className="mt-8 flex flex-wrap items-center justify-start gap-3">
         <div
           role="group"
           aria-label="Billing currency"
-          className="inline-flex items-center rounded-full border border-border bg-card p-0.5 text-xs font-semibold"
+          className="inline-flex items-center rounded-full border border-border bg-card p-1 text-xs font-semibold"
         >
           {(["INR", "USD"] as const).map((code) => (
             <button
@@ -94,7 +94,7 @@ export function Pricing({
               type="button"
               onClick={() => setCurrency(code)}
               className={cn(
-                "rounded-full px-3 py-1 transition-colors cursor-pointer",
+                "min-h-[36px] rounded-full px-4 py-1.5 transition-colors cursor-pointer",
                 activeCurrency === code
                   ? "bg-primary text-primary-foreground"
                   : "text-muted-foreground hover:text-foreground",
@@ -105,7 +105,7 @@ export function Pricing({
           ))}
         </div>
 
-        <div className="inline-flex items-center gap-3 rounded-full border border-border bg-card px-4 py-1.5">
+        <div className="inline-flex min-h-[44px] items-center gap-3 rounded-full border border-border bg-card px-4 py-1.5">
           <span
             className={cn(
               "text-xs font-semibold transition-colors",
@@ -155,7 +155,7 @@ export function Pricing({
             >
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="cg-font-display text-lg font-bold text-foreground">
+                  <h3 className="cg-card-title text-foreground">
                     {plan.name}
                   </h3>
                   {plan.badge && (
@@ -210,8 +210,9 @@ export function Pricing({
               <div className="mt-6 pt-5 border-t border-border">
                 {onSelectPlan && plan.planId && plan.planId !== "starter" ? (
                   <Button
+                    size="lg"
                     variant={plan.isPopular ? "primary" : "secondary"}
-                    className="w-full min-h-[40px] px-4 py-2 text-xs sm:text-sm font-semibold"
+                    className="w-full"
                     onClick={() => onSelectPlan(plan, cycle, activeCurrency)}
                   >
                     {plan.buttonText}
@@ -221,7 +222,7 @@ export function Pricing({
                     to={buildPlanHref(plan)}
                     className={cn(
                       buttonVariants({ variant: plan.isPopular ? "primary" : "outline" }),
-                      "w-full min-h-[40px] px-4 py-2 text-xs sm:text-sm font-semibold",
+                      "cg-font-subheading w-full min-h-[44px] px-5 py-2.5 text-sm font-semibold",
                     )}
                   >
                     {plan.buttonText}

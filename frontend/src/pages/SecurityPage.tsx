@@ -47,14 +47,16 @@ export function SecurityPage() {
             />
           </picture>
         </div>
-        <div className="relative max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-18 max-w-3xl">
-          <p className="cg-eyebrow">Security Architecture</p>
-          <h1 className="cg-display-title mt-2 text-foreground">
-            Least-privilege IAM roles, ExternalId isolation, and backup-first writes
-          </h1>
-          <p className="mt-3 text-sm sm:text-base text-muted-foreground leading-relaxed">
-            Cloudora never requests IAM user access keys. Every AWS call runs over temporary 15-minute <code className="font-mono text-foreground">sts:AssumeRole</code> credentials bound to a customer-unique ExternalId.
-          </p>
+        <div className="relative max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-24">
+          <div className="max-w-3xl">
+            <p className="cg-eyebrow">Security Architecture</p>
+            <h1 className="cg-display-title mt-2 text-foreground">
+              Least-privilege IAM roles, ExternalId isolation, and backup-first writes
+            </h1>
+            <p className="mt-3 text-sm sm:text-base text-muted-foreground leading-relaxed">
+              Cloudora never requests IAM user access keys. Every AWS call runs over temporary 15-minute <code className="font-mono text-foreground">sts:AssumeRole</code> credentials bound to a customer-unique ExternalId.
+            </p>
+          </div>
         </div>
       </section>
 
