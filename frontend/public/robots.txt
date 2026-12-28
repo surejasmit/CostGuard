@@ -1,10 +1,13 @@
 User-agent: *
 Allow: /
+Allow: /favicon.ico
+Allow: /brand/
 Disallow: /dashboard
 Disallow: /owners
 Disallow: /findings
 Disallow: /policies
 Disallow: /accounts
+Disallow: /activity
 Disallow: /scans
 Disallow: /notifications
 Disallow: /audit-logs
@@ -12,4 +15,4 @@ Disallow: /settings
 Disallow: /billing
 Disallow: /onboarding
 
-Sitemap: http://localhost:5173/sitemap.xml
+Sitemap: https://saveyourcred.com/sitemap.xml

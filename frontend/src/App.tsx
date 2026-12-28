@@ -4,6 +4,7 @@ import { lazy, Suspense, type ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster } from "sonner";
 import { Layout } from "./components/Layout";
+import { RouteSeo } from "./components/RouteSeo";
 import { TableSkeleton } from "./components/UiPrimitives";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { PreferencesProvider } from "./context/PreferencesContext";
@@ -291,6 +292,7 @@ export default function App() {
       <ThemeProvider>
         <QueryClientProvider client={queryClient}>
           <BrowserRouter>
+            <RouteSeo />
             <AuthProvider>
               <PreferencesProvider>
                 <WorkspaceAccountProvider>

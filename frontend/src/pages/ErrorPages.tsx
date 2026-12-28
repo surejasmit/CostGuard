@@ -78,7 +78,7 @@ export class AppErrorBoundary extends Component<{ children: ReactNode }, Boundar
   }
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
-    console.error("CostGuard UI ErrorBoundary:", error, info.componentStack);
+    console.error("Cloudora UI ErrorBoundary:", error, info.componentStack);
   }
 
   render() {

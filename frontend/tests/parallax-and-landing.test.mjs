@@ -303,6 +303,6 @@ test("LandingPage renders semantic H1, all sections, accessible sliders, <detail
   assert.doesNotMatch(html, /<img\b/i, "LandingPage must not render decorative <img> tags");
   assert.match(
     html,
-    /AWS and Amazon Web Services are trademarks of Amazon\.com, Inc\. or its affiliates\. Cloudora is an independent product and is not affiliated with or endorsed by Amazon\./,
+    /AWS and Amazon Web Services are trademarks of Amazon\.com, Inc\. or its affiliates\. Cloudora by SaveYourCred is an independent product and is not affiliated with or endorsed by Amazon\./,
   );
 });

@@ -3,9 +3,9 @@
   <text x="28" y="34" fill="#B83B06" font-family="Plus Jakarta Sans, system-ui, sans-serif" font-size="11" font-weight="700" letter-spacing="1.4">CROSS-ACCOUNT STS TRUST BOUNDARY</text>
   <text x="28" y="54" fill="#4A453F" font-family="Plus Jakarta Sans, system-ui, sans-serif" font-size="12">Short-lived session credentials only. Zero IAM access keys or secret keys stored.</text>
 
-  <!-- CostGuard Control Plane -->
+  <!-- Cloudora Control Plane -->
   <rect x="28" y="80" width="265" height="225" rx="10" fill="#EDEAE6" stroke="#D4CEC5" stroke-width="1.2"/>
-  <text x="44" y="106" fill="#1C1917" font-family="Plus Jakarta Sans, system-ui, sans-serif" font-size="13" font-weight="700">CostGuard Platform</text>
+  <text x="44" y="106" fill="#1C1917" font-family="Plus Jakarta Sans, system-ui, sans-serif" font-size="13" font-weight="700">Cloudora Platform</text>
   <text x="44" y="123" fill="#4A453F" font-family="JetBrains Mono, monospace" font-size="10">Principal: 631865398827</text>
 
   <rect x="44" y="142" width="233" height="62" rx="8" fill="#F6F4F0" stroke="#D4CEC5"/>

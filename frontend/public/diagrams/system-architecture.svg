@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" width="960" height="400" role="img" aria-label="CostGuard system architecture diagram">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" width="960" height="400" role="img" aria-label="Cloudora system architecture diagram">
   <rect width="960" height="400" rx="14" fill="#0A0A0A" stroke="#2E2E30" stroke-width="1.5"/>
-  <text x="28" y="34" fill="#FF941A" font-family="Plus Jakarta Sans, system-ui, sans-serif" font-size="11" font-weight="700" letter-spacing="1.4">COSTGUARD PLATFORM ARCHITECTURE</text>
+  <text x="28" y="34" fill="#FF941A" font-family="Plus Jakarta Sans, system-ui, sans-serif" font-size="11" font-weight="700" letter-spacing="1.4">CLOUDORA PLATFORM ARCHITECTURE</text>
   <text x="28" y="54" fill="#A3A3A3" font-family="Plus Jakarta Sans, system-ui, sans-serif" font-size="12">Asynchronous SQS workers, EventBridge schedules, KMS envelope encryption, and PostgreSQL audit persistence.</text>
 
   <!-- Web + API -->
@@ -136,5 +136,5 @@
   <line x1="722" y1="190" x2="764" y2="190" stroke="#FF941A" stroke-width="1.8"/>
   <polygon points="764,185 772,190 764,195" fill="#FF941A"/>
 
-  <text x="28" y="376" fill="#A3A3A3" font-family="Plus Jakarta Sans, system-ui, sans-serif" font-size="10.5">AWS and Amazon Web Services are trademarks of Amazon.com, Inc. or its affiliates. CostGuard is an independent product and is not affiliated with or endorsed by Amazon.</text>
+  <text x="28" y="376" fill="#A3A3A3" font-family="Plus Jakarta Sans, system-ui, sans-serif" font-size="10.5">AWS and Amazon Web Services are trademarks of Amazon.com, Inc. or its affiliates. Cloudora is an independent product and is not affiliated with or endorsed by Amazon.</text>
 </svg>

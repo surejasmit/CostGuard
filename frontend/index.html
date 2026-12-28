@@ -21,32 +21,35 @@
         if (tc) tc.setAttribute("content", theme === "light" ? "#edeae6" : "#000000");
       })();
     </script>
-    <title>Cloudora: AWS Waste Detection and Guarded Remediation</title>
+    <title>Cloudora by SaveYourCred: AWS Waste Detection</title>
     <meta
       name="description"
-      content="Find the AWS resources you forgot you were paying for. Read-only cross-account IAM role by default, AWS Price List math, dry-run previews, snapshots, and rollback."
+      content="Cloudora by SaveYourCred finds idle AWS resources across every region with read-only IAM roles, AWS Price List math, dry-run previews, snapshots, and rollback."
     />
     <meta name="robots" content="index, follow" />
+    <meta property="og:site_name" content="Cloudora" />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Cloudora: AWS Waste Detection and Guarded Remediation" />
+    <meta property="og:url" content="https://saveyourcred.com/" />
+    <meta property="og:title" content="Cloudora by SaveYourCred: AWS Waste Detection" />
     <meta
       property="og:description"
-      content="Cross-account IAM role waste detection, IAM owner cost attribution, and guarded remediation with dry-run previews, snapshots, and rollback."
+      content="Cloudora by SaveYourCred connects via read-only cross-account IAM roles to detect AWS waste, attribute spend to owners, and remediate safely with dry-run previews, snapshots, and rollback."
     />
-    <meta property="og:image" content="/brand/og-image.png" />
+    <meta property="og:image" content="https://saveyourcred.com/brand/og-image.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Cloudora: AWS Waste Detection and Guarded Remediation" />
+    <meta name="twitter:title" content="Cloudora by SaveYourCred: AWS Waste Detection" />
     <meta
       name="twitter:description"
-      content="Read-only cross-account IAM role by default. Approvals, EBS snapshot backups, and rollback on every change."
+      content="Cloudora by SaveYourCred: read-only cross-account IAM role by default, EBS snapshot backups, and one-click rollback."
     />
-    <meta name="twitter:image" content="/brand/og-image.png" />
-    <link rel="icon" href="/favicon.ico" sizes="any" />
-    <link rel="icon" type="image/svg+xml" href="/brand/logo-icon.svg" />
+    <meta name="twitter:image" content="https://saveyourcred.com/brand/og-image.png" />
+    <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
+    <link rel="icon" type="image/png" sizes="96x96" href="/brand/favicon-96x96.png" />
     <link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/brand/favicon-16x16.png" />
+    <link rel="icon" type="image/svg+xml" href="/brand/logo-icon.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="/brand/apple-touch-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -57,11 +60,28 @@
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "SoftwareApplication",
-        "name": "Cloudora",
-        "applicationCategory": "DeveloperApplication",
-        "operatingSystem": "Web",
-        "description": "AWS cost governance application that detects unused cloud resources across enabled regions via cross-account STS roles and remediates with dry-run previews, snapshots, and audit logs."
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "Cloudora",
+            "alternateName": "SaveYourCred",
+            "url": "https://saveyourcred.com/"
+          },
+          {
+            "@type": "SoftwareApplication",
+            "name": "Cloudora",
+            "alternateName": "SaveYourCred",
+            "url": "https://saveyourcred.com/",
+            "applicationCategory": "DeveloperApplication",
+            "operatingSystem": "Web",
+            "publisher": {
+              "@type": "Organization",
+              "name": "SaveYourCred",
+              "url": "https://saveyourcred.com/"
+            },
+            "description": "Cloudora by SaveYourCred is an AWS cost governance platform that detects unused cloud resources across enabled regions via cross-account STS roles and remediates safely with dry-run previews, snapshots, and audit logs."
+          }
+        ]
       }
     </script>
   </head>

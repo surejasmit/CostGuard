@@ -94,7 +94,7 @@ export function RefundPolicyPage() {
         },
         {
           heading: "2. Paid Workspace Subscriptions",
-          body: "For paid cloud workspace plans (when enabled), annual or monthly plans may be canceled anytime from Billing before the next renewal date. Unused full months on annual plans or accidental duplicate charges within 14 days of billing are eligible for a prorated or full refund via support@costguard.dev.",
+          body: "For paid cloud workspace plans (when enabled), annual or monthly plans may be canceled anytime from Billing before the next renewal date. Unused full months on annual plans or accidental duplicate charges within 14 days of billing are eligible for a prorated or full refund via support@saveyourcred.com.",
         },
       ]}
     />

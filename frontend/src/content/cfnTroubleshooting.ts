@@ -1,7 +1,7 @@
 export type TroubleshootingOwner =
   | "User"
   | "AWS admin"
-  | "CostGuard support"
+  | "Cloudora support"
   | "User / AWS admin";
 
 export type TroubleshootingCategoryId =
@@ -90,7 +90,7 @@ export const TROUBLESHOOTING_ITEMS: TroubleshootingItem[] = [
     steps: [
       "Check the account name/ID and Region selector in the top-right corner of the AWS Console.",
       `Sign out and sign back in to the target AWS account, then switch to ${CFN_DEFAULTS.region} (or use an Incognito/Private window with the copied stack link).`,
-      'Re-open the "Launch CloudFormation Stack" link from CostGuard/Cloudora so all parameters populate cleanly.',
+      'Re-open the "Launch CloudFormation Stack" link from Cloudora so all parameters populate cleanly.',
     ],
     owner: "User",
     keywords: ["login", "session", "expired", "incognito", "region", "account"],
@@ -125,7 +125,7 @@ export const TROUBLESHOOTING_ITEMS: TroubleshootingItem[] = [
       "The prefilled ExternalId (must be 16–128 chars matching ^[a-zA-Z0-9+=,.@:/_-]+$) or CostGuardPrincipalArn was edited by hand or truncated while copying the URL.",
     steps: [
       "Do not edit CostGuardPrincipalArn or ExternalId manually in the AWS Console.",
-      'Return to the CostGuard/Cloudora wizard and click "Launch CloudFormation Stack" (or "Copy stack link") again so the full prefilled URL opens unmodified.',
+      'Return to the Cloudora wizard and click "Launch CloudFormation Stack" (or "Copy stack link") again so the full prefilled URL opens unmodified.',
       "If you customized ScanRoleName or RemediationRoleName, keep the name within 1–64 valid IAM characters (letters, digits, +=,.@_-).",
     ],
     owner: "User",
@@ -146,7 +146,7 @@ export const TROUBLESHOOTING_ITEMS: TroubleshootingItem[] = [
       "Do not modify the templateURL parameter in your browser address bar.",
       `Contact ${SUPPORT_EMAIL} with the exact error shown on the Specify template step so we can fix or provide the template URL.`,
     ],
-    owner: "CostGuard support",
+    owner: "Cloudora support",
     keywords: ["S3", "Access Denied", "templateURL", "costguard-onboarding.yaml"],
   },
 
@@ -163,7 +163,7 @@ export const TROUBLESHOOTING_ITEMS: TroubleshootingItem[] = [
     steps: [
       `Open CloudFormation in ${CFN_DEFAULTS.region} and inspect the existing ${CFN_DEFAULTS.stackName} stack status.`,
       "If its status is CREATE_COMPLETE and healthy for this connection, update it (or reuse ScanRoleArn from its Outputs tab and ensure ExternalId matches).",
-      "If its status is ROLLBACK_COMPLETE, delete the old stack first, wait until deletion finishes, and then relaunch from CostGuard/Cloudora.",
+      "If its status is ROLLBACK_COMPLETE, delete the old stack first, wait until deletion finishes, and then relaunch from Cloudora.",
     ],
     owner: "User",
     keywords: ["AlreadyExistsException", CFN_DEFAULTS.stackName, "duplicate stack"],
@@ -181,7 +181,7 @@ export const TROUBLESHOOTING_ITEMS: TroubleshootingItem[] = [
     steps: [
       "Warning: Before deleting an existing IAM role, check in the IAM console (Access Advisor / trusted entities) that nothing else in your AWS account relies on it.",
       "Option A — If it belongs to an unused older onboarding stack in another AWS Region, delete that old stack first and relaunch.",
-      `Option B — Change the ScanRoleName (and/or RemediationRoleName if enabling remediation) parameter to a unique name like ${CFN_DEFAULTS.scanRoleName}-2 during stack creation, then paste the new ARN from the Outputs tab into CostGuard/Cloudora.`,
+      `Option B — Change the ScanRoleName (and/or RemediationRoleName if enabling remediation) parameter to a unique name like ${CFN_DEFAULTS.scanRoleName}-2 during stack creation, then paste the new ARN from the Outputs tab into Cloudora.`,
     ],
     owner: "User / AWS admin",
     keywords: [
@@ -204,7 +204,7 @@ export const TROUBLESHOOTING_ITEMS: TroubleshootingItem[] = [
       "Least-privilege developer/viewer permissions block cloudformation:* or iam:* actions.",
     steps: [
       "Copy the earliest failed Status reason from the CloudFormation Events tab.",
-      "Send the CostGuard/Cloudora launch stack link to your AWS administrator.",
+      "Send the Cloudora launch stack link to your AWS administrator.",
       "Ask your AWS admin either to grant you temporary stack/IAM permissions or to run the CloudFormation stack on your behalf and return ScanRoleArn (and RemediationRoleArn if enabled) from Outputs.",
     ],
     owner: "AWS admin",
@@ -230,18 +230,18 @@ export const TROUBLESHOOTING_ITEMS: TroubleshootingItem[] = [
   {
     id: "invalid-principal-in-policy",
     category: "creation-errors",
-    title: "Invalid CostGuard principal ARN in trust policy",
+    title: "Invalid Cloudora principal ARN in trust policy",
     exactError:
       "MalformedPolicyDocumentException: Invalid principal in policy",
     meaning:
       "IAM rejected the AssumeRolePolicyDocument because the trusted AWS principal ARN could not be resolved by IAM.",
     likelyCause:
-      "The CostGuardPrincipalArn passed by CostGuard/Cloudora does not exist in AWS IAM or was mistyped.",
+      "The CostGuardPrincipalArn passed by Cloudora does not exist in AWS IAM or was mistyped.",
     steps: [
       "Confirm you did not alter CostGuardPrincipalArn on the Create stack screen.",
-      `If you launched directly from CostGuard/Cloudora without edits, contact ${SUPPORT_EMAIL} with the exact Status reason so our team can fix the platform principal ARN.`,
+      `If you launched directly from Cloudora without edits, contact ${SUPPORT_EMAIL} with the exact Status reason so our team can fix the platform principal ARN.`,
     ],
-    owner: "CostGuard support",
+    owner: "Cloudora support",
     keywords: ["Invalid principal in policy", "MalformedPolicyDocument", "CostGuardPrincipalArn"],
   },
   {
@@ -290,7 +290,7 @@ export const TROUBLESHOOTING_ITEMS: TroubleshootingItem[] = [
       "Creation was staged via a change set or interrupted on the review screen before execution.",
     steps: [
       `Select ${CFN_DEFAULTS.stackName} in the CloudFormation console and open the Change sets tab.`,
-      'Open the pending change set, tick the CAPABILITY_NAMED_IAM acknowledgement if shown, and click "Execute change set" — or delete the unfinished stack and relaunch from CostGuard/Cloudora.',
+      'Open the pending change set, tick the CAPABILITY_NAMED_IAM acknowledgement if shown, and click "Execute change set" — or delete the unfinished stack and relaunch from Cloudora.',
     ],
     owner: "User",
     keywords: ["REVIEW_IN_PROGRESS", "change set", "not created"],
@@ -323,7 +323,7 @@ export const TROUBLESHOOTING_ITEMS: TroubleshootingItem[] = [
     steps: [
       "Open the Events tab and inspect the EARLIEST failed event's Status reason to fix the root cause first.",
       `Select ${CFN_DEFAULTS.stackName} and click Delete (you cannot update a ROLLBACK_COMPLETE stack).`,
-      'Once deletion completes, return to CostGuard/Cloudora and click "Launch CloudFormation Stack" to create it fresh.',
+      'Once deletion completes, return to Cloudora and click "Launch CloudFormation Stack" to create it fresh.',
     ],
     owner: "User",
     keywords: ["CREATE_FAILED", "ROLLBACK_COMPLETE", "cannot be updated", "delete"],
@@ -408,7 +408,7 @@ export const TROUBLESHOOTING_ITEMS: TroubleshootingItem[] = [
     steps: [
       `Open CloudFormation in ${CFN_DEFAULTS.region}, select your existing ${CFN_DEFAULTS.stackName} stack, and click "Update" -> "Use existing template" (or replace with costguard-onboarding.yaml).`,
       'Change EnableRemediationRole from "false" to "true" while keeping your current ExternalId.',
-      'Tick CAPABILITY_NAMED_IAM, click Submit, wait for UPDATE_COMPLETE, then copy RemediationRoleArn from Outputs into CostGuard/Cloudora.',
+      'Tick CAPABILITY_NAMED_IAM, click Submit, wait for UPDATE_COMPLETE, then copy RemediationRoleArn from Outputs into Cloudora.',
     ],
     owner: "User",
     keywords: ["EnableRemediationRole", CFN_DEFAULTS.remediationRoleName, "update stack", "remediation"],
@@ -461,13 +461,13 @@ export const TROUBLESHOOTING_ITEMS: TroubleshootingItem[] = [
     exactError:
       "Invalid IAM Role ARN format. Expected arn:aws:iam::<12-digit-account-id>:role/<role-name> / AccessDenied assuming role",
     meaning:
-      "CostGuard/Cloudora either rejected the ARN syntax or AWS STS could not find/assume the role at that ARN.",
+      "Cloudora either rejected the ARN syntax or AWS STS could not find/assume the role at that ARN.",
     likelyCause:
       "Extra whitespace, an instance-profile ARN instead of role ARN, a user ARN, or typing the role name wrong instead of copying the stack output.",
     steps: [
       `Open CloudFormation -> select ${CFN_DEFAULTS.stackName} (status CREATE_COMPLETE or UPDATE_COMPLETE) -> open the Outputs tab.`,
       "Copy ScanRoleArn exactly (and RemediationRoleArn if enabled).",
-      "Paste it into CostGuard/Cloudora and click Verify & connect.",
+      "Paste it into Cloudora and click Verify & connect.",
     ],
     owner: "User",
     keywords: ["ScanRoleArn", "RemediationRoleArn", "Outputs", "Invalid IAM Role ARN"],
@@ -479,11 +479,11 @@ export const TROUBLESHOOTING_ITEMS: TroubleshootingItem[] = [
     exactError:
       "AccessDenied: ExternalId mismatch in the IAM role trust policy. Verify sts:ExternalId matches the onboarding External ID.",
     meaning:
-      "AWS found the IAM role, but rejected STS AssumeRole because the role's trusted sts:ExternalId condition does not match the External ID stored in CostGuard/Cloudora.",
+      "AWS found the IAM role, but rejected STS AssumeRole because the role's trusted sts:ExternalId condition does not match the External ID stored in Cloudora.",
     likelyCause:
       "You created a new workspace onboarding record (which generates a fresh ExternalId) while keeping an older CloudFormation stack deployed with a previous ExternalId.",
     steps: [
-      "Copy the exact External ID shown in the CostGuard/Cloudora onboarding wizard.",
+      "Copy the exact External ID shown in the Cloudora onboarding wizard.",
       `In AWS CloudFormation, select ${CFN_DEFAULTS.stackName} -> Update -> Use existing template.`,
       "Paste the current ExternalId into the ExternalId parameter, tick CAPABILITY_NAMED_IAM, submit the update, and retry Verify once status reaches UPDATE_COMPLETE.",
     ],
@@ -514,13 +514,13 @@ export const TROUBLESHOOTING_ITEMS: TroubleshootingItem[] = [
     exactError:
       "Scan role verified, but remediation role failed / RemediationRoleArn not listed in Outputs",
     meaning:
-      "CostGuard/Cloudora verified the read-only scan role, but could not find or assume the optional remediation role.",
+      "Cloudora verified the read-only scan role, but could not find or assume the optional remediation role.",
     likelyCause:
       'The stack was deployed with the default EnableRemediationRole="false", so CostGuardRemediationRole was skipped.',
     steps: [
       `Open CloudFormation -> select ${CFN_DEFAULTS.stackName} -> click Update (keep existing template).`,
       'Set EnableRemediationRole to "true" without changing ExternalId, acknowledge CAPABILITY_NAMED_IAM, and submit.',
-      "After UPDATE_COMPLETE, copy RemediationRoleArn from the Outputs tab and save it in CostGuard/Cloudora.",
+      "After UPDATE_COMPLETE, copy RemediationRoleArn from the Outputs tab and save it in Cloudora.",
     ],
     owner: "User",
     keywords: ["EnableRemediationRole", "RemediationRoleArn", "Scan role verified, but remediation role failed"],

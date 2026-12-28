@@ -33,7 +33,7 @@ function ownerTone(owner: TroubleshootingOwner): "sky" | "amber" | "rose" | "neu
       return "sky";
     case "AWS admin":
       return "amber";
-    case "CostGuard support":
+    case "Cloudora support":
       return "rose";
     default:
       return "neutral";

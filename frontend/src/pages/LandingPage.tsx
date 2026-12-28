@@ -169,7 +169,7 @@ export function LandingPage() {
               </h1>
 
               <p className="cg-hero-subtitle">
-                CostGuard connects with a read-only cross-account IAM role, prices idle resources from the AWS Price List API, and previews every cleanup with a dry run and backup snapshot.
+                Cloudora by SaveYourCred connects with a read-only cross-account IAM role, prices idle resources from the AWS Price List API, and previews every cleanup with a dry run and backup snapshot.
               </p>
 
               <div className="mt-8 flex flex-wrap items-center gap-4">

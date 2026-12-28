@@ -172,7 +172,7 @@ export function setupParallaxController({
 export function ParallaxScrolling({
   titlePrefix = "Find the AWS resources you forgot you were",
   titleHighlight = "paying for.",
-  subtitle = "CostGuard connects with a read-only cross-account IAM role, prices idle resources from the AWS Price List API, and previews every cleanup with a dry run and backup snapshot.",
+  subtitle = "Cloudora connects with a read-only cross-account IAM role, prices idle resources from the AWS Price List API, and previews every cleanup with a dry run and backup snapshot.",
   primaryCtaLabel = "Start for free",
   primaryCtaTo = "/signup",
   onPrimaryCtaClick,
@@ -412,8 +412,8 @@ export function ParallaxScrolling({
                 <ProductScreenshot
                   stem="dashboard-2x"
                   priority
-                  alt="CostGuard FinOps Overview dashboard showing monthly AWS waste, realized savings, open findings, and regional breakdown with demo data"
-                  caption="CostGuard Overview: AWS Price List monthly waste estimates, realized savings, and top actionable findings."
+                  alt="Cloudora FinOps Overview dashboard showing monthly AWS waste, realized savings, open findings, and regional breakdown with demo data"
+                  caption="Cloudora Overview: AWS Price List monthly waste estimates, realized savings, and top actionable findings."
                   className="shadow-2xl"
                 />
               </div>

@@ -164,9 +164,9 @@ export function MarketingFooter() {
 
         <div className="mt-10 pt-6 border-t border-border text-xs text-muted-foreground space-y-2">
           <p>
-            AWS and Amazon Web Services are trademarks of Amazon.com, Inc. or its affiliates. Cloudora is an independent product and is not affiliated with or endorsed by Amazon.
+            AWS and Amazon Web Services are trademarks of Amazon.com, Inc. or its affiliates. Cloudora by SaveYourCred is an independent product and is not affiliated with or endorsed by Amazon.
           </p>
-          <p>© {new Date().getFullYear()} Cloudora.</p>
+          <p>© {new Date().getFullYear()} Cloudora by SaveYourCred.</p>
         </div>
       </div>
     </footer>
