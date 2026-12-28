@@ -1,11 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Cloud, Database, ExternalLink, Play, ShieldCheck } from "lucide-react";
+import { CheckCircle2, Cloud, ExternalLink, Play, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { COPY } from "../content/copyDeck";
 import { CfnTroubleButton } from "./CfnTroubleshootingDrawer";
-import { useWorkspaceAccount } from "../context/WorkspaceAccountContext";
 import { apiRequest, makeIdempotencyKey } from "../lib/api";
 import { queryKeys } from "../lib/queryClient";
 import type { AwsAccount, DashboardOverview, ScanJob } from "../types/api";
@@ -15,17 +14,14 @@ interface OnboardingChecklistProps {
   accounts: AwsAccount[];
   overview: DashboardOverview;
   canAct: boolean;
-  onSampleLoaded?: (accountId: string) => void;
 }
 
 export function OnboardingChecklist({
   accounts,
   overview,
   canAct,
-  onSampleLoaded,
 }: OnboardingChecklistProps) {
   const qc = useQueryClient();
-  const { setSelectedAccountId } = useWorkspaceAccount();
   const [dismissed, setDismissed] = useState(false);
 
   const hasConnectedAccount = accounts.some((a) => a.status === "connected");
@@ -33,26 +29,6 @@ export function OnboardingChecklist({
   const hasReviewedFindings =
     overview.open_findings_count > 0 || Number(overview.savings_realized_usd) > 0;
   const allComplete = hasConnectedAccount && hasScan && hasReviewedFindings;
-
-  const sampleMutation = useMutation({
-    mutationFn: () =>
-      apiRequest<AwsAccount>("/accounts/sample-data", {
-        method: "POST",
-        idempotencyKey: makeIdempotencyKey(),
-      }),
-    onSuccess: async (resp) => {
-      toast.success(`Demo workspace "${resp.name}" loaded.`);
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: queryKeys.accounts }),
-        qc.invalidateQueries({ queryKey: queryKeys.overview }),
-        qc.invalidateQueries({ queryKey: ["findings"] }),
-        qc.invalidateQueries({ queryKey: queryKeys.scans }),
-      ]);
-      setSelectedAccountId(resp.id);
-      onSampleLoaded?.(resp.id);
-    },
-    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not load demo workspace."),
-  });
 
   const firstConnected = accounts.find((a) => a.status === "connected");
   const quickScanMutation = useMutation({
@@ -89,18 +65,6 @@ export function OnboardingChecklist({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {!hasConnectedAccount && canAct && (
-            <Button
-              type="button"
-              variant="secondary"
-              loading={sampleMutation.isPending}
-              loadingText="Loading demo..."
-              icon={<Database className="h-4 w-4" aria-hidden="true" />}
-              onClick={() => sampleMutation.mutate()}
-            >
-              {COPY.onboarding.sampleCta}
-            </Button>
-          )}
           {hasConnectedAccount && (
             <button
               type="button"

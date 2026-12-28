@@ -69,10 +69,9 @@ export const COPY = {
   ],
   onboarding: {
     eyebrow: "First-run setup",
-    title: "Connect an AWS account or load the demo workspace",
+    title: "Connect your AWS account",
     subtitle:
-      "Deploy the read-only CloudFormation role in under three minutes, or inspect pre-seeded demo data first.",
-    sampleCta: "Explore with demo data",
+      "Deploy the read-only CloudFormation role in under three minutes and run your first scan.",
     steps: [
       {
         title: "Connect AWS account",

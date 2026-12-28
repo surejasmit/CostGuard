@@ -172,23 +172,6 @@ export function AccountsPage() {
     },
   });
 
-  const sampleMutation = useMutation({
-    mutationFn: () =>
-      apiRequest<AwsAccount>("/accounts/sample-data", {
-        method: "POST",
-        idempotencyKey: makeIdempotencyKey(),
-      }),
-    onSuccess: (acct) => {
-      toast.success(`Loaded demo account ${acct.name}`);
-      void qc.invalidateQueries({ queryKey: queryKeys.accounts });
-      void qc.invalidateQueries({ queryKey: ["overview"] });
-      void qc.invalidateQueries({ queryKey: ["findings"] });
-    },
-    onError: (err) => {
-      toast.error(err instanceof Error ? err.message : "Could not create demo account");
-    },
-  });
-
   const verifyMutation = useMutation({
     mutationFn: (accountId: string) =>
       apiRequest<{ status: string; error_message: string | null }>(
@@ -354,17 +337,6 @@ export function AccountsPage() {
               </p>
             </div>
             <div className="flex items-center gap-2">
-              {accounts.length === 0 && (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  loading={sampleMutation.isPending}
-                  onClick={() => sampleMutation.mutate()}
-                >
-                  Load demo data
-                </Button>
-              )}
               {accounts.length > 0 && (
                 <button
                   type="button"

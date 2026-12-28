@@ -22,7 +22,7 @@ export function OnboardingPage() {
   return (
     <SettingsShell
       title="Settings"
-      description="Complete the three-step setup checklist or explore using demo AWS data."
+      description="Complete the three-step setup checklist to connect and scan your AWS account."
     >
       {overviewQuery.data ? (
         <OnboardingChecklist accounts={accounts} overview={overviewQuery.data} canAct={canAct} />
