@@ -141,8 +141,6 @@ export function LandingPage() {
 
   return (
     <div className="cg-landing-page cg-landing-redesign">
-      <AwsServicesBackground />
-
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-primary-foreground"
@@ -158,7 +156,8 @@ export function LandingPage() {
           className="cg-hero-band py-16 md:py-24"
           aria-labelledby="hero-heading"
         >
-          <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8">
+          <AwsServicesBackground />
+          <div className="relative z-[1] max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8">
             <div className="cg-hero-heading-veil">
               <p className="cg-font-mono text-xs font-semibold uppercase tracking-wider text-primary mb-4">
                 Read-only IAM role · Zero AWS keys stored

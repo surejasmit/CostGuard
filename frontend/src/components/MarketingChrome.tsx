@@ -18,26 +18,29 @@ export function MarketingHeader() {
 
   return (
     <header className="sticky top-0 z-40 h-16 border-b border-border bg-background/95 backdrop-blur-sm">
-      <div className="max-w-[1320px] mx-auto h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+      <div className="max-w-[1320px] mx-auto h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between lg:grid lg:grid-cols-[1fr_auto_1fr] lg:items-center gap-4">
         <Link
           to="/"
           onMouseEnter={() => setLogoReplay((n) => n + 1)}
-          className="inline-flex items-center min-h-[40px]"
+          className="inline-flex items-center min-h-[40px] lg:justify-self-start"
           aria-label="Cloudora home"
         >
           <BrandLogo size={30} animate replayToken={logoReplay} />
         </Link>
 
-        <nav aria-label="Primary site navigation" className="hidden lg:flex items-center gap-1 whitespace-nowrap">
+        <nav
+          aria-label="Primary site navigation"
+          className="hidden lg:flex lg:justify-self-center items-center justify-center gap-1.5 whitespace-nowrap"
+        >
           {HEADER_LINKS.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
               className={({ isActive }) =>
-                `cg-font-subheading px-3 py-1.5 rounded-[var(--radius-md)] text-[13px] font-medium whitespace-nowrap transition-colors ${
+                `cg-font-subheading inline-flex items-center justify-center min-h-[38px] px-4 py-2 rounded-full text-[13px] font-medium leading-none whitespace-nowrap transition-colors ${
                   isActive
                     ? "bg-accent text-accent-foreground"
-                    : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
+                    : "text-muted-foreground hover:text-foreground hover:bg-muted/70"
                 }`
               }
             >
@@ -46,17 +49,17 @@ export function MarketingHeader() {
           ))}
         </nav>
 
-        <div className="hidden lg:flex items-center gap-2 whitespace-nowrap shrink-0">
+        <div className="hidden lg:flex lg:justify-self-end items-center gap-2 whitespace-nowrap shrink-0">
           <ThemeToggle className="mr-1 shrink-0" />
           <Link
             to="/signin"
-            className="cg-font-subheading inline-flex items-center min-h-[36px] px-3.5 rounded-full text-[13px] font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors whitespace-nowrap"
+            className="cg-font-subheading inline-flex items-center justify-center min-h-[38px] px-4 py-2 rounded-full text-[13px] font-medium leading-none text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-colors whitespace-nowrap"
           >
             Sign in
           </Link>
           <Link
             to="/signup"
-            className="cg-font-subheading inline-flex items-center min-h-[36px] px-4 rounded-full text-[13px] font-semibold bg-primary text-primary-foreground hover:opacity-90 transition-opacity whitespace-nowrap"
+            className="cg-font-subheading inline-flex items-center justify-center min-h-[38px] px-4 py-2 rounded-full text-[13px] font-semibold leading-none bg-primary text-primary-foreground hover:opacity-90 transition-opacity whitespace-nowrap"
           >
             Start for free
           </Link>

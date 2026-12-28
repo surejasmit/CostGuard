@@ -294,8 +294,9 @@ export function AwsServicesBackground() {
     };
 
     const rebuild = () => {
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
+      const rect = container.getBoundingClientRect();
+      const vw = Math.max(Math.round(rect.width), window.innerWidth || 320);
+      const vh = Math.max(Math.round(rect.height), 420);
       scene = buildSceneGeometry(vw, vh);
       createPool(scene);
       const elapsedSec = startTimeMs === null ? 0 : (performance.now() - startTimeMs) / 1000;
@@ -329,12 +330,16 @@ export function AwsServicesBackground() {
       rafId = window.requestAnimationFrame(tick);
     }
 
+    const resizeObserver =
+      typeof ResizeObserver !== "undefined" ? new ResizeObserver(scheduleRebuild) : null;
+    resizeObserver?.observe(container);
     window.addEventListener("resize", scheduleRebuild, { passive: true });
     motionQuery.addEventListener("change", handleMotionChange);
 
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
       if (resizeRafId) window.cancelAnimationFrame(resizeRafId);
+      resizeObserver?.disconnect();
       window.removeEventListener("resize", scheduleRebuild);
       motionQuery.removeEventListener("change", handleMotionChange);
       container.replaceChildren();

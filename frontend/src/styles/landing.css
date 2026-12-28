@@ -14,10 +14,10 @@
 }
 
 /* ----------------------------------------------------------------------------
-   Fixed Curved AWS Services Background Stream (Landing Page Only)
+   Hero-Only Curved AWS Services Background Stream (Landing Page Hero Section)
    ---------------------------------------------------------------------------- */
 .cg-aws-bg {
-  position: fixed;
+  position: absolute;
   inset: 0;
   z-index: 0;
   overflow: hidden;
@@ -158,32 +158,33 @@
 }
 
 .cg-landing-redesign > footer {
-  background-color: color-mix(in srgb, var(--background) 56%, transparent);
+  background-color: var(--background);
 }
 
 .cg-landing-surface {
-  background-color: color-mix(in srgb, var(--background) 38%, transparent);
+  background-color: var(--background);
 }
 
 .cg-landing-surface-alt {
-  background-color: color-mix(in srgb, var(--card) 42%, transparent);
+  background-color: var(--card);
 }
 
 .cg-landing-panel {
-  background-color: color-mix(in srgb, var(--card) 90%, transparent);
+  background-color: var(--card);
   border: 1px solid var(--border);
   border-radius: 12px;
 }
 
 .cg-landing-panel-muted {
-  background-color: color-mix(in srgb, var(--background) 90%, transparent);
+  background-color: var(--background);
   border: 1px solid var(--border);
   border-radius: 12px;
 }
 
 .cg-hero-band {
   position: relative;
-  background-color: transparent;
+  overflow: hidden;
+  background-color: var(--background);
   border-bottom: 1px solid var(--border);
 }
 
@@ -304,7 +305,7 @@
 /* Scoped tap-target & alignment refinements for shared Header / Pricing on LandingPage */
 .cg-landing-redesign header a,
 .cg-landing-redesign header button {
-  min-height: 44px;
+  min-height: 40px;
 }
 
 .cg-landing-redesign #pricing .mt-8.flex.flex-wrap {
