@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { COPY } from "../content/copyDeck";
+import { CfnTroubleButton } from "./CfnTroubleshootingDrawer";
 import { useWorkspaceAccount } from "../context/WorkspaceAccountContext";
 import { apiRequest, makeIdempotencyKey } from "../lib/api";
 import { queryKeys } from "../lib/queryClient";
@@ -129,13 +130,16 @@ export function OnboardingChecklist({
           <p className="mt-1.5 text-sm font-semibold text-foreground">{COPY.onboarding.steps[0].title}</p>
           <p className="mt-1 text-xs text-muted-foreground">{COPY.onboarding.steps[0].detail}</p>
           {!hasConnectedAccount && (
-            <Link
-              to="/accounts"
-              className="mt-3 inline-flex min-h-[36px] items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
-            >
-              Connect via CloudFormation
-              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <Link
+                to="/accounts"
+                className="inline-flex min-h-[36px] items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
+              >
+                Connect via CloudFormation
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+              <CfnTroubleButton />
+            </div>
           )}
         </li>
 

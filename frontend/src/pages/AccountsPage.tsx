@@ -3,6 +3,7 @@ import {
   Check,
   ChevronRight,
   ExternalLink,
+  HelpCircle,
   MoreHorizontal,
   Play,
   Plus,
@@ -14,6 +15,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { CopyButton, DemoDataLabel, RelativeTime } from "../components/DeveloperTools";
+import { CfnTroubleshootingDrawer } from "../components/CfnTroubleshootingDrawer";
 import { PlanGateNotice } from "../components/PlanGateNotice";
 import { SlideOverDrawer } from "../components/SlideOverDrawer";
 import { ConfirmDialog, NoticeBanner, StatusPill } from "../components/UiPrimitives";
@@ -58,6 +60,7 @@ export function AccountsPage() {
   const [deleteTarget, setDeleteTarget] = useState<AwsAccount | null>(null);
   const [remSetup, setRemSetup] = useState<RemediationSetupResponse | null>(null);
   const [attachRemArn, setAttachRemArn] = useState("");
+  const [troubleOpen, setTroubleOpen] = useState(false);
 
   const accountsQuery = useQuery({
     queryKey: queryKeys.accounts,
@@ -471,6 +474,14 @@ export function AccountsPage() {
                   I created the stack — Verify Role ARN
                   <ChevronRight className="h-4 w-4" aria-hidden="true" />
                 </Button>
+                <button
+                  type="button"
+                  onClick={() => setTroubleOpen(true)}
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-primary hover:bg-accent/60 hover:underline transition-colors cursor-pointer"
+                >
+                  <HelpCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  Having trouble?
+                </button>
               </div>
               <p className="text-xs text-muted-foreground leading-relaxed">
                 Open this link while signed in to the target AWS account. If this browser is already
@@ -530,7 +541,7 @@ export function AccountsPage() {
                 </div>
               )}
 
-              <div className="flex items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <Button type="button" variant="secondary" onClick={() => setStep(2)}>
                   Back
                 </Button>
@@ -538,6 +549,14 @@ export function AccountsPage() {
                   <Check className="h-4 w-4" aria-hidden="true" />
                   Verify & connect
                 </Button>
+                <button
+                  type="button"
+                  onClick={() => setTroubleOpen(true)}
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-primary hover:bg-accent/60 hover:underline transition-colors cursor-pointer"
+                >
+                  <HelpCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  Having trouble?
+                </button>
               </div>
             </form>
           )}
@@ -771,16 +790,26 @@ export function AccountsPage() {
                   <CopyButton value={remSetup.external_id} label="Copy External ID" />
                 </div>
               </div>
-              <a
-                href={remSetup.launch_stack_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-primary hover:underline font-medium pt-1"
-              >
-                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                Open CloudFormation template in AWS
-                <ExternalLink className="h-3 w-3" aria-hidden="true" />
-              </a>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <a
+                  href={remSetup.launch_stack_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-[36px] items-center gap-1.5 text-primary hover:underline font-medium"
+                >
+                  <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                  Open CloudFormation template in AWS
+                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setTroubleOpen(true)}
+                  className="inline-flex min-h-[36px] items-center gap-1.5 font-semibold text-primary hover:underline cursor-pointer"
+                >
+                  <HelpCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  Having trouble?
+                </button>
+              </div>
             </div>
 
             <form
@@ -831,6 +860,7 @@ export function AccountsPage() {
           if (deleteTarget) deleteMutation.mutate(deleteTarget.id);
         }}
       />
+      <CfnTroubleshootingDrawer open={troubleOpen} onClose={() => setTroubleOpen(false)} />
     </div>
   );
 }
