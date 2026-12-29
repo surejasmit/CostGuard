@@ -46,7 +46,10 @@
     />
     <meta name="twitter:image" content="https://saveyourcred.com/brand/og-image.png" />
     <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/brand/favicon-48x48.png" />
     <link rel="icon" type="image/png" sizes="96x96" href="/brand/favicon-96x96.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/brand/favicon-192x192.png" />
+    <link rel="icon" type="image/png" sizes="512x512" href="/brand/icon-512x512.png" />
     <link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/brand/favicon-16x16.png" />
     <link rel="icon" type="image/svg+xml" href="/brand/logo-icon.svg" />
@@ -62,10 +65,26 @@
         "@context": "https://schema.org",
         "@graph": [
           {
+            "@type": "Organization",
+            "@id": "https://saveyourcred.com/#organization",
+            "name": "Cloudora",
+            "alternateName": "SaveYourCred",
+            "url": "https://saveyourcred.com/",
+            "logo": {
+              "@type": "ImageObject",
+              "url": "https://saveyourcred.com/brand/icon-512x512.png",
+              "width": 512,
+              "height": 512
+            }
+          },
+          {
             "@type": "WebSite",
             "name": "Cloudora",
             "alternateName": "SaveYourCred",
-            "url": "https://saveyourcred.com/"
+            "url": "https://saveyourcred.com/",
+            "publisher": {
+              "@id": "https://saveyourcred.com/#organization"
+            }
           },
           {
             "@type": "SoftwareApplication",
@@ -75,9 +94,7 @@
             "applicationCategory": "DeveloperApplication",
             "operatingSystem": "Web",
             "publisher": {
-              "@type": "Organization",
-              "name": "SaveYourCred",
-              "url": "https://saveyourcred.com/"
+              "@id": "https://saveyourcred.com/#organization"
             },
             "description": "Cloudora by SaveYourCred is an AWS cost governance platform that detects unused cloud resources across enabled regions via cross-account STS roles and remediates safely with dry-run previews, snapshots, and audit logs."
           }
