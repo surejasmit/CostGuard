@@ -31,6 +31,10 @@ class FindingResponse(BaseModel):
     last_seen_at: datetime
     created_at: datetime
     updated_at: datetime
+    iac_managed: bool = False
+    iac_provider: str | None = None
+    iac_source: str | None = None
+    iac_details: dict[str, Any] | None = None
 
 
 class FindingListResponse(BaseModel):

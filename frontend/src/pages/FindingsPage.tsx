@@ -15,6 +15,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { CopyButton, DemoDataLabel, RelativeTime } from "../components/DeveloperTools";
 import { FindingDrawer } from "../components/FindingDrawer";
+import { formatIacProviderLabel } from "../components/IacDriftNotice";
 import {
   ConfirmDialog,
   EmptyState,
@@ -891,10 +892,16 @@ export function FindingsPage() {
                           )}
 
                           <td>
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex items-center gap-1.5 flex-wrap">
                               <span className="font-mono text-xs font-medium text-foreground">
                                 {f.resource_id}
                               </span>
+                              {f.iac_managed && (
+                                <StatusPill
+                                  label={formatIacProviderLabel(f.iac_provider)}
+                                  tone="sky"
+                                />
+                              )}
                               <CopyButton value={f.resource_id} label="Copy resource ID" />
                             </div>
                           </td>

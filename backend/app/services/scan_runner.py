@@ -15,6 +15,7 @@ from app.core.telemetry import (
     SCAN_JOBS_TOTAL,
 )
 from app.models.aws_account import AccountStatus, AWSAccount
+from app.models.attribution import ResourceAttribution
 from app.models.finding import Finding, FindingStatus
 from app.models.scan_job import ScanJob, ScanStatus, ScanTrigger
 from app.scanners.base import BaseScanner, ScanContext, ScannedFinding
@@ -22,6 +23,8 @@ from app.scanners.registry import get_registered_scanners, run_scanners_parallel
 from app.services.audit import record_audit_event
 from app.services.aws_sts import AwsStsService, _map_sts_client_error
 from app.services.cache import invalidate_org_cache
+from app.services.cloudtrail_attribution import CloudTrailAttributionLookup
+from app.services.iac_detection import merge_iac_into_evidence, resolve_finding_iac
 from app.services.kms import KmsEncryptionService
 from app.services.notifications import NotificationService
 from app.services.pricing import PricingService
@@ -135,6 +138,14 @@ class ScanRunnerService:
             account=account,
             job=job,
             scanned_findings=scanned_findings,
+            scan_now=scan_now,
+        )
+        db.flush()
+        self._enrich_findings_from_cloudtrail_iac(
+            db,
+            account=account,
+            scan_ctx=scan_ctx,
+            seen_keys=seen_keys,
             scan_now=scan_now,
         )
 
@@ -287,17 +298,57 @@ class ScanRunnerService:
         existing_by_key = {
             (row.resource_type, row.region, row.resource_id): row for row in existing_rows
         }
+        attr_rows = list(
+            db.scalars(
+                select(ResourceAttribution).where(ResourceAttribution.account_id == account.id)
+            )
+        )
+        attr_iac_exact = {
+            (r.resource_type, r.region, r.resource_id): r.evidence_json.get("iac")
+            for r in attr_rows
+            if isinstance(r.evidence_json, dict) and r.evidence_json.get("iac")
+        }
+        attr_iac_id_reg = {
+            (r.region, r.resource_id): r.evidence_json.get("iac")
+            for r in attr_rows
+            if isinstance(r.evidence_json, dict) and r.evidence_json.get("iac")
+        }
+        attr_owner_exact = {
+            (r.resource_type, r.region, r.resource_id): r.owner for r in attr_rows if r.owner
+        }
+        attr_owner_id_reg = {(r.region, r.resource_id): r.owner for r in attr_rows if r.owner}
         seen_keys: set[tuple[str, str, str]] = set()
 
         for sf in scanned_findings:
             key = (sf.resource_type, sf.region, sf.resource_id)
             seen_keys.add(key)
             existing = existing_by_key.get(key)
+            stored_iac = (
+                (existing.evidence.get("iac") if existing and isinstance(existing.evidence, dict) else None)
+                or attr_iac_exact.get(key)
+                or attr_iac_id_reg.get((sf.region, sf.resource_id))
+            )
+            known_owner = attr_owner_exact.get(key) or attr_owner_id_reg.get(
+                (sf.region, sf.resource_id)
+            )
+            enriched_evidence = merge_iac_into_evidence(
+                sf.evidence,
+                tags=sf.tags,
+                existing_iac=stored_iac,
+                owner=known_owner,
+            )
+            if (
+                existing
+                and isinstance(existing.evidence, dict)
+                and existing.evidence.get("cloudtrail_iac_checked")
+                and "cloudtrail_iac_checked" not in enriched_evidence
+            ):
+                enriched_evidence["cloudtrail_iac_checked"] = True
             if existing:
                 existing.last_scan_id = job.id
                 existing.resource_arn = sf.resource_arn
                 existing.reason = sf.reason
-                existing.evidence = sf.evidence
+                existing.evidence = enriched_evidence
                 existing.tags = sf.tags
                 existing.estimated_monthly_savings_usd = sf.estimated_monthly_savings_usd
                 existing.risk_level = sf.risk_level
@@ -319,7 +370,7 @@ class ScanRunnerService:
                         region=sf.region,
                         resource_type=sf.resource_type,
                         reason=sf.reason,
-                        evidence=sf.evidence,
+                        evidence=enriched_evidence,
                         tags=sf.tags,
                         estimated_monthly_savings_usd=sf.estimated_monthly_savings_usd,
                         risk_level=sf.risk_level,
@@ -331,6 +382,68 @@ class ScanRunnerService:
                     )
                 )
         return seen_keys
+
+    def _enrich_findings_from_cloudtrail_iac(
+        self,
+        db: Session,
+        *,
+        account: AWSAccount,
+        scan_ctx: ScanContext,
+        seen_keys: set[tuple[str, str, str]],
+        scan_now: datetime,
+        max_checks: int = 10,
+    ) -> None:
+        """Detect IaC (Terraform/CloudFormation) on untagged findings via CloudTrail userAgent."""
+        if not seen_keys:
+            return
+        candidates = [
+            row
+            for row in db.scalars(
+                select(Finding).where(
+                    Finding.aws_account_id == account.id,
+                    Finding.status == FindingStatus.OPEN,
+                )
+            )
+            if (row.resource_type, row.region, row.resource_id) in seen_keys
+            and not resolve_finding_iac(row.tags, row.evidence)
+            and not (isinstance(row.evidence, dict) and row.evidence.get("cloudtrail_iac_checked"))
+        ]
+        if not candidates:
+            return
+
+        lookup = CloudTrailAttributionLookup()
+        for row in candidates[:max_checks]:
+            ev = dict(row.evidence or {})
+            ev["cloudtrail_iac_checked"] = True
+            try:
+                owner, owner_type, _, _, ct_ev = lookup.lookup_creation_owner(
+                    scan_ctx,
+                    resource_id=row.resource_id,
+                    resource_arn=row.resource_arn,
+                    resource_type=row.resource_type,
+                    region=row.region,
+                    created_at=row.first_seen_at,
+                    now=scan_now,
+                    athena_enabled=False,
+                    mappings=None,
+                )
+            except Exception:
+                row.evidence = ev
+                continue
+
+            if owner and owner != "Unattributed":
+                ev["attributed_owner"] = owner
+            ct_iac = ct_ev.get("iac") if isinstance(ct_ev, dict) else None
+            if isinstance(ct_iac, dict) and ct_iac.get("managed"):
+                row.evidence = merge_iac_into_evidence(
+                    ev,
+                    tags=row.tags,
+                    existing_iac=ct_iac,
+                    owner=owner,
+                    owner_type=owner_type.value,
+                )
+            else:
+                row.evidence = ev
 
     def _resolve_missing_findings(
         self,

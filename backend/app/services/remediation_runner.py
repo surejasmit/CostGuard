@@ -17,9 +17,16 @@ from app.models.remediation_job import RemediationJob, RemediationStatus
 from app.models.remediation_policy import RemediationPolicy
 from app.policy.engine import DecisionOutcome, PolicyDecision, PolicyEngine
 from app.remediators import GuardrailViolationError, RemediationContext, get_remediator
+from app.scanners.base import ScanContext
 from app.services.audit import record_audit_event
 from app.services.aws_sts import AwsStsService, _map_sts_client_error
+from app.services.cloudtrail_attribution import CloudTrailAttributionLookup
 from app.services.entitlements import Feature, has_feature
+from app.services.iac_detection import (
+    format_iac_block_reason,
+    merge_iac_into_evidence,
+    resolve_finding_iac,
+)
 from app.services.kms import KmsEncryptionService
 from app.services.notifications import NotificationService
 from app.services.sqs_queue import SqsQueueService
@@ -66,6 +73,17 @@ class RemediationRunnerService:
         )
         remediator = get_remediator(finding.recommended_action)
         plan = remediator.dry_run_plan(finding)
+        iac_info = resolve_finding_iac(finding.tags, finding.evidence)
+        if iac_info and iac_info.get("managed"):
+            plan = {
+                **plan,
+                "blocked_by_iac": True,
+                "iac_details": iac_info,
+                "steps": [
+                    format_iac_block_reason(iac_info),
+                    "After updating your IaC (.tf / template) and applying, Cloudora marks this finding Resolved on the next scan.",
+                ],
+            }
         return {
             "finding_id": str(finding.id),
             "dry_run": True,
@@ -175,10 +193,10 @@ class RemediationRunnerService:
             effective_outcome = decision.outcome
             if effective_outcome == DecisionOutcome.AUTO_REMEDIATE and not allow_auto:
                 effective_outcome = (
-                    DecisionOutcome.NEEDS_APPROVAL if allow_queue else DecisionOutcome.NOTIFY_ONLY
+                    DecisionOutcome.NEEDS_APPROVAL if allow_queue else DecisionOutcome.NOTIFY
                 )
             elif effective_outcome == DecisionOutcome.NEEDS_APPROVAL and not allow_queue:
-                effective_outcome = DecisionOutcome.NOTIFY_ONLY
+                effective_outcome = DecisionOutcome.NOTIFY
 
             if finding.id not in active_finding_ids and effective_outcome in {
                 DecisionOutcome.NEEDS_APPROVAL,
@@ -313,6 +331,70 @@ class RemediationRunnerService:
             endpoint_url=get_settings().AWS_ENDPOINT_URL,
         )
 
+    def _verify_not_iac_managed(
+        self,
+        account: AWSAccount,
+        finding: Finding,
+        now: datetime,
+    ) -> None:
+        iac_info = resolve_finding_iac(finding.tags, finding.evidence)
+        if iac_info and iac_info.get("managed"):
+            raise GuardrailViolationError(format_iac_block_reason(iac_info))
+
+        ev = dict(finding.evidence or {})
+        if ev.get("cloudtrail_iac_checked") or not account.role_arn_encrypted:
+            return
+
+        # Single-resource CloudTrail check catches untagged Terraform/CloudFormation resources before mutation
+        try:
+            ctx_meta = {"org_id": str(account.org_id), "account_id": str(account.id)}
+            scan_role_arn = self._kms.decrypt(account.role_arn_encrypted, context=ctx_meta)
+            external_id = self._kms.decrypt(account.external_id_encrypted, context=ctx_meta)
+            scan_session = self._sts.assume_role_session(
+                role_arn=scan_role_arn,
+                external_id=external_id,
+                session_name=f"cg-iac-{str(finding.id)[:8]}",
+            )
+            scan_ctx = ScanContext(
+                aws_account_id=account.aws_account_id or "000000000000",
+                session=scan_session,
+                pricing=None,  # type: ignore[arg-type]
+                now=now,
+                endpoint_url=get_settings().AWS_ENDPOINT_URL,
+            )
+            ct_owner, ct_owner_type, _, _, ct_evidence = CloudTrailAttributionLookup(
+                min_interval_seconds=0.0
+            ).lookup_creation_owner(
+                scan_ctx,
+                resource_id=finding.resource_id,
+                resource_arn=finding.resource_arn,
+                resource_type=finding.resource_type,
+                region=finding.region,
+                created_at=finding.first_seen_at,
+                now=now,
+                athena_enabled=False,
+                mappings=None,
+            )
+            ct_iac = ct_evidence.get("iac") if isinstance(ct_evidence, dict) else None
+            ev["cloudtrail_iac_checked"] = True
+            if isinstance(ct_iac, dict) and ct_iac.get("managed"):
+                finding.evidence = merge_iac_into_evidence(
+                    ev,
+                    tags=finding.tags,
+                    existing_iac=ct_iac,
+                    owner=ct_owner,
+                    owner_type=ct_owner_type.value,
+                )
+                raise GuardrailViolationError(
+                    format_iac_block_reason(finding.evidence["iac"])
+                )
+            finding.evidence = ev
+        except GuardrailViolationError:
+            raise
+        except (ClientError, BotoCoreError, ValueError, RuntimeError):
+            # Never block explicit human-approved remediation solely because CloudTrail lookup is unavailable
+            return
+
     def execute_job(
         self,
         db: Session,
@@ -337,6 +419,7 @@ class RemediationRunnerService:
         db.flush()
 
         try:
+            self._verify_not_iac_managed(account, finding, exec_now)
             rem_ctx = self._assume_remediation_context(
                 account, session_name=f"cg-rem-{str(job.id)[:8]}", now=exec_now
             )

@@ -104,6 +104,18 @@ export interface Finding {
   consecutive_scans: number;
   first_seen_at: string;
   last_seen_at: string;
+  iac_managed?: boolean;
+  iac_provider?: string | null;
+  iac_source?: string | null;
+  iac_details?: {
+    managed?: boolean;
+    provider?: string;
+    source?: string;
+    matched_tag?: string;
+    stack_name?: string;
+    owner?: string;
+    user_agent?: string;
+  } | null;
 }
 
 export interface FindingListResponse {

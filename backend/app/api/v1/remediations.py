@@ -24,6 +24,7 @@ from app.schemas.remediations import (
 from app.services.audit import record_audit_event
 from app.services.cache import api_cache, hash_cache_key, invalidate_org_cache
 from app.services.entitlements import Feature, require_feature
+from app.services.iac_detection import format_iac_block_reason, resolve_finding_iac
 from app.services.remediation_runner import RemediationRunnerService
 from app.services.sqs_queue import SqsQueueService
 
@@ -131,6 +132,12 @@ def request_remediation(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=f"Action '{finding.recommended_action}' is advisory-only",
         )
+    iac_info = resolve_finding_iac(finding.tags, finding.evidence)
+    if iac_info and iac_info.get("managed"):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=format_iac_block_reason(iac_info),
+        )
     _require_remediation_role(db.get(AWSAccount, finding.aws_account_id))
 
     existing = db.scalar(
@@ -214,6 +221,14 @@ def approve_remediation(
             status_code=status.HTTP_409_CONFLICT,
             detail="Rejected remediation job cannot be approved",
         )
+    finding = db.get(Finding, job.finding_id)
+    if finding:
+        iac_info = resolve_finding_iac(finding.tags, finding.evidence)
+        if iac_info and iac_info.get("managed"):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=format_iac_block_reason(iac_info),
+            )
     _require_remediation_role(db.get(AWSAccount, job.aws_account_id))
 
     job.approved_by_user_id = current_user.id

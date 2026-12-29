@@ -13,6 +13,7 @@ import {
 import { queryKeys } from "../lib/queryClient";
 import type { AwsAccount, DryRunResponse, Finding, RemediationJob } from "../types/api";
 import { CopyButton, RelativeTime } from "./DeveloperTools";
+import { IacDriftNotice, formatIacProviderLabel } from "./IacDriftNotice";
 import { PlanGateNotice } from "./PlanGateNotice";
 import { SlideOverDrawer } from "./SlideOverDrawer";
 import { ConfirmDialog, StatusPill, riskLevelTone } from "./UiPrimitives";
@@ -183,6 +184,8 @@ export function FindingDrawer({
   const supported = finding
     ? SUPPORTED_REMEDIATION_ACTIONS.has(finding.recommended_action)
     : false;
+  const iacManaged = Boolean(finding?.iac_managed);
+  const iacLabel = formatIacProviderLabel(finding?.iac_provider);
   const hasRemRole = account ? account.has_remediation_role : false;
   const savingsStr = finding
     ? `$${Number(finding.estimated_monthly_savings_usd).toFixed(2)}/mo`
@@ -247,7 +250,11 @@ export function FindingDrawer({
                       Undo fix (Rollback)
                     </Button>
                   ) : finding.status === "open" && supported ? (
-                    !approvalAllowed ? (
+                    iacManaged ? (
+                      <span className="inline-flex items-center min-h-[36px] rounded-full border border-primary/40 bg-card px-3 py-1 text-xs font-semibold text-primary">
+                        Fix in {iacLabel}
+                      </span>
+                    ) : !approvalAllowed ? (
                       <PlanGateNotice
                         compact
                         requiredPlan="Growth"
@@ -343,6 +350,7 @@ export function FindingDrawer({
                     label={pendingJob ? "pending approval" : finding.status}
                     tone={pendingJob ? "sky" : finding.status === "open" ? "amber" : "lime"}
                   />
+                  {iacManaged && <StatusPill label={iacLabel} tone="sky" />}
                 </div>
                 <span className="font-mono text-lg font-bold text-primary tabular-nums">
                   {savingsStr}
@@ -365,6 +373,8 @@ export function FindingDrawer({
                 <span>Seen <RelativeTime value={finding.last_seen_at} /></span>
               </div>
             </section>
+
+            <IacDriftNotice finding={finding} />
 
             {/* Failed job notice if present */}
             {failedJob?.error_message && (

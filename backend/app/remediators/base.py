@@ -9,6 +9,7 @@ from botocore.config import Config
 from app.models.finding import Finding
 from app.models.remediation_job import RemediationJob
 from app.policy.engine import has_ignore_tag
+from app.services.iac_detection import detect_iac_from_tags, format_iac_block_reason
 
 _REMEDIATION_BOTO_CONFIG = Config(
     retries={"max_attempts": 5, "mode": "adaptive"},
@@ -52,6 +53,9 @@ class BaseRemediator(ABC):
         ignored, matched = has_ignore_tag(tags)
         if ignored:
             raise GuardrailViolationError(f"Live AWS resource has exclusion tag ({matched})")
+        iac_info = detect_iac_from_tags(tags)
+        if iac_info and iac_info.get("managed"):
+            raise GuardrailViolationError(format_iac_block_reason(iac_info))
 
     @abstractmethod
     def dry_run_plan(self, finding: Finding) -> dict[str, Any]:

@@ -6,6 +6,7 @@ from typing import Any
 
 from app.models.finding import Finding, RiskLevel
 from app.models.remediation_policy import PolicyMode, RemediationPolicy
+from app.services.iac_detection import format_iac_block_reason, resolve_finding_iac
 
 SUPPORTED_REMEDIATION_ACTIONS: tuple[str, ...] = (
     "delete_volume",
@@ -121,6 +122,20 @@ class PolicyEngine:
                 policy_mode=mode,
                 reason=f"Excluded by resource allowlist ({finding.resource_id})",
                 guardrails={"excluded_by": "resource_id"},
+            )
+
+        iac_info = resolve_finding_iac(finding.tags, finding.evidence)
+        if iac_info and iac_info.get("managed"):
+            return PolicyDecision(
+                outcome=DecisionOutcome.NOTIFY,
+                policy_mode=mode,
+                reason=format_iac_block_reason(iac_info),
+                guardrails={
+                    "iac_managed": True,
+                    "iac_provider": iac_info.get("provider"),
+                    "iac_source": iac_info.get("source"),
+                    "fix_in_code": True,
+                },
             )
 
         if mode == PolicyMode.NOTIFY:

@@ -20,6 +20,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, TimestampMixin, utcnow
+from app.services.iac_detection import resolve_finding_iac
 
 
 class RiskLevel(StrEnum):
@@ -109,3 +110,22 @@ class Finding(Base, TimestampMixin):
     last_seen_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, nullable=False, index=True
     )
+
+    @property
+    def iac_details(self) -> dict[str, Any] | None:
+        return resolve_finding_iac(self.tags, self.evidence)
+
+    @property
+    def iac_managed(self) -> bool:
+        details = self.iac_details
+        return bool(details and details.get("managed"))
+
+    @property
+    def iac_provider(self) -> str | None:
+        details = self.iac_details
+        return str(details["provider"]) if details and details.get("provider") else None
+
+    @property
+    def iac_source(self) -> str | None:
+        details = self.iac_details
+        return str(details["source"]) if details and details.get("source") else None

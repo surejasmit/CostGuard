@@ -30,6 +30,7 @@ from app.services.aws_sts import AwsStsService
 from app.services.cloudtrail_attribution import CloudTrailAttributionLookup, _apply_owner_mapping
 from app.services.cost_explorer import CostExplorerReconciliationService
 from app.services.entitlements import Feature, has_feature
+from app.services.iac_detection import detect_iac_from_tags, merge_iac_into_evidence
 from app.services.kms import KmsEncryptionService
 from app.services.pricing import PricingService
 
@@ -679,15 +680,19 @@ class CostAttributionService:
         )
         waste_by_exact: dict[tuple[str, str, str], Decimal] = {}
         waste_by_id_region: dict[tuple[str, str], Decimal] = {}
+        findings_by_exact: dict[tuple[str, str, str], list[Finding]] = {}
+        findings_by_id_region: dict[tuple[str, str], list[Finding]] = {}
         for f in open_findings:
             exact_key = (f.resource_type, f.region, f.resource_id)
             waste_by_exact[exact_key] = (
                 waste_by_exact.get(exact_key, Decimal("0.00")) + f.estimated_monthly_savings_usd
             )
+            findings_by_exact.setdefault(exact_key, []).append(f)
             id_key = (f.region, f.resource_id)
             waste_by_id_region[id_key] = (
                 waste_by_id_region.get(id_key, Decimal("0.00")) + f.estimated_monthly_savings_usd
             )
+            findings_by_id_region.setdefault(id_key, []).append(f)
 
         existing_rows = list(
             db.scalars(
@@ -719,6 +724,17 @@ class CostAttributionService:
             if queried_ct:
                 cloudtrail_queries += 1
 
+            enriched_evidence = merge_iac_into_evidence(
+                resolution.evidence_json,
+                tags=res.tags,
+                existing_iac=(
+                    resolution.evidence_json.get("iac")
+                    or (existing_row.evidence_json.get("iac") if existing_row else None)
+                ),
+                owner=resolution.owner,
+                owner_type=resolution.owner_type.value,
+            )
+
             waste_usd = waste_by_exact.get(key)
             if waste_usd is None:
                 waste_usd = waste_by_id_region.get((res.region, res.resource_id), Decimal("0.00"))
@@ -736,7 +752,7 @@ class CostAttributionService:
                     owner_type=resolution.owner_type,
                     method=resolution.method,
                     confidence=resolution.confidence,
-                    evidence_json=resolution.evidence_json,
+                    evidence_json=enriched_evidence,
                     estimated_monthly_cost_usd=res.estimated_monthly_cost_usd,
                     waste_monthly_cost_usd=waste_usd,
                     first_seen=verify_now,
@@ -749,10 +765,25 @@ class CostAttributionService:
                 row.owner_type = resolution.owner_type
                 row.method = resolution.method
                 row.confidence = resolution.confidence
-                row.evidence_json = resolution.evidence_json
+                row.evidence_json = enriched_evidence
                 row.estimated_monthly_cost_usd = res.estimated_monthly_cost_usd
                 row.waste_monthly_cost_usd = waste_usd
                 row.last_verified = verify_now
+
+            # Propagate CloudTrail/tag IaC detection onto matching open findings (across all plans)
+            iac_payload = enriched_evidence.get("iac")
+            if isinstance(iac_payload, dict) and iac_payload.get("managed"):
+                matched_findings = findings_by_exact.get(key) or findings_by_id_region.get(
+                    (res.region, res.resource_id), []
+                )
+                for mf in matched_findings:
+                    mf.evidence = merge_iac_into_evidence(
+                        mf.evidence,
+                        tags=mf.tags,
+                        existing_iac=iac_payload,
+                        owner=resolution.owner,
+                        owner_type=resolution.owner_type.value,
+                    )
 
             est_acc, waste_acc = owner_totals.get(
                 resolution.owner, (Decimal("0.00"), Decimal("0.00"))

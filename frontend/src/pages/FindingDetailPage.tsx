@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { CopyButton, RelativeTime } from "../components/DeveloperTools";
+import { IacDriftNotice, formatIacProviderLabel } from "../components/IacDriftNotice";
 import {
   ConfirmDialog,
   NoticeBanner,
@@ -142,14 +143,20 @@ export function FindingDetailPage() {
             </Button>
           )}
           {canAct && f.status === "open" && dryRun && (
-            <Button
-              size="sm"
-              variant="primary"
-              disabled={!account?.has_remediation_role}
-              onClick={() => setConfirmOpen(true)}
-            >
-              Request Remediation
-            </Button>
+            f.iac_managed ? (
+              <span className="inline-flex items-center rounded-full border border-primary/40 bg-card px-3 py-1.5 text-xs font-semibold text-primary">
+                Fix in {formatIacProviderLabel(f.iac_provider)} (direct delete locked)
+              </span>
+            ) : (
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={!account?.has_remediation_role}
+                onClick={() => setConfirmOpen(true)}
+              >
+                Request Remediation
+              </Button>
+            )
           )}
         </div>
       </div>
@@ -160,6 +167,9 @@ export function FindingDetailPage() {
             <div className="flex flex-wrap items-center gap-2">
               <StatusPill label={f.risk_level} tone={riskLevelTone(f.risk_level)} />
               <StatusPill label={f.status} tone={f.status === "open" ? "amber" : "lime"} />
+              {f.iac_managed && (
+                <StatusPill label={formatIacProviderLabel(f.iac_provider)} tone="sky" />
+              )}
               <span className="font-mono text-xs text-muted-foreground">{f.resource_type}</span>
               <span className="font-mono text-xs text-muted-foreground">{f.region}</span>
             </div>
@@ -213,6 +223,8 @@ export function FindingDetailPage() {
           </div>
         </div>
       </header>
+
+      <IacDriftNotice finding={f} />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Dry-Run Preview */}

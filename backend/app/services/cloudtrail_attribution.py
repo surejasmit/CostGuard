@@ -16,6 +16,7 @@ from app.models.attribution import (
     OwnerType,
 )
 from app.scanners.base import ScanContext, with_backoff
+from app.services.iac_detection import detect_iac_from_cloudtrail_user_agent
 
 logger = logging.getLogger(__name__)
 
@@ -111,19 +112,34 @@ def parse_cloudtrail_user_identity(identity: dict[str, Any] | None) -> tuple[str
     return fallback, OwnerType.UNKNOWN, id_type
 
 
-def _extract_event_user_identity(event: dict[str, Any]) -> dict[str, Any] | None:
-    """Extract ONLY userIdentity from a CloudTrail LookupEvents item without logging payload."""
+def _extract_event_identity_and_agent(
+    event: dict[str, Any],
+) -> tuple[dict[str, Any] | None, str | None]:
+    """Extract userIdentity and userAgent from a CloudTrail LookupEvents item without logging payload."""
     raw_json = event.get("CloudTrailEvent")
     if isinstance(raw_json, str) and raw_json:
         try:
             parsed = json.loads(raw_json)
-            if isinstance(parsed, dict) and isinstance(parsed.get("userIdentity"), dict):
-                return parsed["userIdentity"]
+            if isinstance(parsed, dict):
+                identity = (
+                    parsed["userIdentity"]
+                    if isinstance(parsed.get("userIdentity"), dict)
+                    else None
+                )
+                ua = parsed.get("userAgent") if isinstance(parsed.get("userAgent"), str) else None
+                if identity is not None or ua is not None:
+                    return identity, ua
         except ValueError:
-            return None
+            return None, None
     if isinstance(event.get("Username"), str) and event["Username"].strip():
-        return {"type": "IAMUser", "userName": event["Username"].strip()}
-    return None
+        return {"type": "IAMUser", "userName": event["Username"].strip()}, None
+    return None, None
+
+
+def _extract_event_user_identity(event: dict[str, Any]) -> dict[str, Any] | None:
+    """Extract ONLY userIdentity from a CloudTrail LookupEvents item without logging payload."""
+    identity, _ = _extract_event_identity_and_agent(event)
+    return identity
 
 
 def _apply_owner_mapping(
@@ -225,7 +241,8 @@ class CloudTrailAttributionLookup:
                 break
 
         if matched_event is not None:
-            identity = _extract_event_user_identity(matched_event)
+            identity, user_agent = _extract_event_identity_and_agent(matched_event)
+            iac_info = detect_iac_from_cloudtrail_user_agent(user_agent)
             raw_identity, owner_type, id_type = parse_cloudtrail_user_identity(identity)
             if raw_identity:
                 resolved_owner, map_meta = _apply_owner_mapping(raw_identity, mappings)
@@ -238,12 +255,27 @@ class CloudTrailAttributionLookup:
                     "raw_identity": raw_identity,
                     **map_meta,
                 }
+                if iac_info is not None:
+                    evidence["iac"] = {**iac_info, "owner": resolved_owner}
                 return (
                     resolved_owner,
                     owner_type,
                     AttributionMethod.CLOUDTRAIL,
                     AttributionConfidence.MEDIUM,
                     evidence,
+                )
+            if iac_info is not None:
+                return (
+                    "Unattributed",
+                    OwnerType.UNKNOWN,
+                    AttributionMethod.NONE,
+                    AttributionConfidence.NONE,
+                    {
+                        "source": "cloudtrail",
+                        "reason": "iac_detected_without_identity",
+                        "cloudtrail_checked": True,
+                        "iac": iac_info,
+                    },
                 )
 
         # Optional feature-flagged Athena CloudTrail S3 lookup for >90d history
