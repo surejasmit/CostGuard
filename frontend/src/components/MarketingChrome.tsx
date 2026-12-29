@@ -1,5 +1,5 @@
 import { Menu, X } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, NavLink } from "react-router-dom";
 import { BrandLogo } from "./BrandLogo";
 import { ThemeToggle } from "./ui/theme-toggle";
@@ -15,6 +15,15 @@ const HEADER_LINKS = [
 export function MarketingHeader() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [logoReplay, setLogoReplay] = useState(0);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileOpen]);
 
   return (
     <header className="sticky top-0 z-40 h-16 border-b border-border bg-background/95 backdrop-blur-sm">
@@ -69,13 +78,17 @@ export function MarketingHeader() {
           <ThemeToggle />
           <button
             type="button"
-            className="inline-flex items-center justify-center h-10 w-10 rounded-full border border-input text-foreground hover:bg-muted cursor-pointer"
+            className="inline-flex items-center justify-center h-11 w-11 shrink-0 rounded-full border border-input bg-card text-foreground shadow-xs hover:bg-muted transition-colors cursor-pointer"
             aria-expanded={mobileOpen}
             aria-controls="marketing-mobile-nav"
             aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
             onClick={() => setMobileOpen((v) => !v)}
           >
-            {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+            {mobileOpen ? (
+              <X className="h-5 w-5" strokeWidth={2.25} aria-hidden="true" />
+            ) : (
+              <Menu className="h-5 w-5" strokeWidth={2.25} aria-hidden="true" />
+            )}
           </button>
         </div>
       </div>
@@ -83,7 +96,7 @@ export function MarketingHeader() {
       {mobileOpen && (
         <div
           id="marketing-mobile-nav"
-          className="lg:hidden border-b border-border bg-card px-4 py-4 space-y-2"
+          className="lg:hidden absolute inset-x-0 top-full z-50 border-b border-border bg-card px-4 py-4 space-y-3 shadow-xl"
         >
           <nav aria-label="Mobile navigation" className="grid gap-1">
             {HEADER_LINKS.map((item) => (
@@ -91,24 +104,24 @@ export function MarketingHeader() {
                 key={item.to}
                 to={item.to}
                 onClick={() => setMobileOpen(false)}
-                className="min-h-[40px] flex items-center px-3 rounded-[var(--radius-md)] text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted"
+                className="min-h-[44px] flex items-center px-3 rounded-[var(--radius-md)] text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted"
               >
                 {item.label}
               </NavLink>
             ))}
           </nav>
-          <div className="pt-2 border-t border-border flex items-center gap-2">
+          <div className="pt-3 border-t border-border flex items-center gap-2.5">
             <Link
               to="/signin"
               onClick={() => setMobileOpen(false)}
-              className="flex-1 min-h-[40px] inline-flex items-center justify-center rounded-full border border-input text-sm font-medium text-foreground hover:bg-muted"
+              className="flex-1 min-h-[44px] inline-flex items-center justify-center rounded-full border border-input bg-background text-sm font-semibold text-foreground hover:bg-muted"
             >
               Sign in
             </Link>
             <Link
               to="/signup"
               onClick={() => setMobileOpen(false)}
-              className="flex-1 min-h-[40px] inline-flex items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground"
+              className="flex-1 min-h-[44px] inline-flex items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground hover:opacity-90"
             >
               Start free
             </Link>

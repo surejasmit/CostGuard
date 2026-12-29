@@ -150,7 +150,13 @@
 /* ----------------------------------------------------------------------------
    Landing UX Redesign Scope (keeps other pages untouched)
    ---------------------------------------------------------------------------- */
-.cg-landing-redesign > header,
+/* Keep sticky header strictly above <main> so mobile menu dropdowns are never covered */
+.cg-landing-redesign > header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+}
+
 .cg-landing-redesign > main,
 .cg-landing-redesign > footer {
   position: relative;
